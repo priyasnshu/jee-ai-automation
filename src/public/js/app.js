@@ -11,7 +11,7 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 function toast(message, kind='') { const el=$('#notice'); el.textContent=message; el.className=`notice ${kind}`; clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.className='notice hidden',4200); }
 function formatDate(value){ if(!value)return '—'; const d=new Date(value.includes('Z')?value:`${value}Z`); return Number.isNaN(d.getTime())?value:d.toLocaleString(); }
 function formatBytes(bytes){ const value=Number(bytes)||0; if(value<1024)return `${value} B`; if(value<1024*1024)return `${(value/1024).toFixed(1)} KB`; return `${(value/1024/1024).toFixed(2)} MB`; }
-function renderAiSetupCallouts(){ const gemini=state.health?.gemini; const missing=Boolean(gemini&&(gemini.configured===false||gemini.status==='not_configured'))&&state.health?.status!=='error'; $('[data-ai-setup-callout]').forEach(el=>el.classList.toggle('hidden',!missing)); }
+function renderAiSetupCallouts(){ const gemini=state.health?.gemini; const missing=Boolean(gemini&&(gemini.configured===false||gemini.status==='not_configured'))&&state.health?.status!=='error'; $$('[data-ai-setup-callout]').forEach(el=>el.classList.toggle('hidden',!missing)); }
 function statusClass(ok){ return ok ? 'ok' : 'warn'; }
 
 function setAuthVisible(authenticated, authRequired = state.authRequired) {
