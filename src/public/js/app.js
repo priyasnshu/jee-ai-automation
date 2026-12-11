@@ -23,7 +23,7 @@ const state = { user: null, authRequired: true, files: [], pdfFiles: [], executi
 const featureMeta = [
   { id:'pdf', title:'PDF Studio', icon:'▤', description:'PDF ingestion → multi-pass extraction → diagram review → final audit.', phase:'Phase 3', enabled:true, branch:'pdf_questions' }
 ];
-const viewTitles = { dashboard:['Dashboard','Your Phase 3 control room for verified JEE workflows.'], new:['New Automation','Describe, route, queue, and monitor a job.'], executions:['Executions','Persistent background execution history.'], pdf:['PDF Studio','Phase 3 — extraction, verification, diagram review, and final audit.'], health:['System Health','Live status of the services powering your workspace.'] };
+const viewTitles = { dashboard:['Home','Your workspace for JEE study workflows.'], new:['Create','Describe, route, and start a task.'], executions:['Runs','Your recent and active study tasks.'], pdf:['Create','Build a question set from PDFs or a custom task.'], health:['Settings','Service status and workspace configuration.'] };
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 
@@ -35,7 +35,7 @@ function aiSetupMissing(){
   const providers=[health.gemini,health.openai].filter(Boolean);
   return providers.some(provider=>provider.configured===false||provider.status==='not_configured');
 }
-function renderAiSetupCallouts(){const missing=aiSetupMissing();$$('[data-ai-setup-callout]').forEach(el=>el.classList.toggle('hidden',!missing));$('#homeSetupBanner')?.classList.toggle('hidden',!missing);}
+function renderAiSetupCallouts(){const missing=aiSetupMissing();$$('[data-ai-setup-callout]').forEach(el=>el.classList.toggle('hidden',!missing));$('#homeSetupBanner')?.classList.toggle('hidden',!missing);$('#createSetupBanner')?.classList.toggle('hidden',!missing);}
 function statusClass(ok){ return ok ? 'ok' : 'warn'; }
 
 function setAuthVisible(authenticated, authRequired = state.authRequired) {
@@ -71,7 +71,7 @@ function showView(name, { updateHash=true, resetScroll=true, executionId=null } 
   const routeHash=viewToHash[name];
   if(updateHash && routeHash && location.hash!==routeHash) location.hash=routeHash;
   $$('.view').forEach(view=>view.classList.add('hidden'));
-  const targets={dashboard:$('#dashboardView'),new:$('#newView'),pdf:$('#pdfView'),executions:$('#executionsView'),health:$('#healthView')};
+  const targets={dashboard:$('#dashboardView'),new:$('#pdfView'),pdf:$('#pdfView'),executions:$('#executionsView'),health:$('#healthView')};
   const target=targets[name]||$('#placeholderView');
   target.classList.remove('hidden');
   const [title,subtitle]=viewTitles[name]||viewTitles.dashboard;
@@ -85,7 +85,7 @@ function showView(name, { updateHash=true, resetScroll=true, executionId=null } 
   });
   if(name==='dashboard')renderDashboard();
   if(name==='executions')renderExecutions();
-  if(name==='pdf')renderPdfExecutions();
+  if(name==='pdf'||name==='new')updateCreateValidation();
   if(name==='health'){renderStatus();$('#healthSummary').textContent=`Last checked ${new Date().toLocaleTimeString()} · ${formatStatusLabel(state.health?.status)}`;}
   if(!targets[name]){
     const meta=featureMeta.find(item=>item.id===name);
@@ -137,12 +137,21 @@ function renderDashboard(){
     return '<button class="home-run-row" type="button" data-execution-id="'+escapeHtml(ex.id)+'"><span class="home-run-main"><strong>'+escapeHtml(ex.topic||ex.chapter||ex.instruction||'Question set')+'</strong><span class="home-run-meta">'+meta.map(item=>'<span>'+escapeHtml(item)+'</span>').join('<i aria-hidden="true">·</i>')+'</span></span><span class="status-pill '+status[1]+'">'+status[0]+'</span><span class="home-run-arrow" aria-hidden="true">→</span></button>';
   }).join(''):'<div class="home-empty-state"><span class="home-empty-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M14 7h14l8 8v25H14a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4Z"/><path d="M28 7v9h8M17 25h16M17 31h11"/></svg></span><p>Your recent question sets will appear here once you run your first PDF.</p><button class="ghost-button" type="button" data-view="pdf">Create question set <span aria-hidden="true">→</span></button></div>';
 }
-function renderExecutions(){ renderPdfExecutions(); $('#allExecutions').innerHTML=(state.executions||[]).length?(state.executions||[]).map(executionRow).join(''):`<div class="panel empty-panel" style="margin:0;max-width:none"><p>No executions yet.</p></div>`; }
+function renderExecutions(){ $('#allExecutions').innerHTML=(state.executions||[]).length?(state.executions||[]).map(executionRow).join(''):`<div class="panel empty-panel" style="margin:0;max-width:none"><p>No executions yet.</p></div>`; }
 function executionRow(ex){ return `<button class="execution-item" data-execution-id="${ex.id}"><div><div class="execution-title">${escapeHtml(ex.instruction)}</div><div class="execution-meta">${ex.branch||'routing pending'} · ${formatDate(ex.created_at)}</div></div><div><span class="status-pill">${ex.status}</span></div></button>`; }
 function escapeHtml(v){ return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
 
-function collectPayload(){ return { instruction:$('#instruction').value.trim(), branch:$('#branch').value, topic:$('#topic').value.trim(), chapter:$('#chapter').value.trim(), requestedCount:$('#requestedCount').value?Number($('#requestedCount').value):null, publishToTelegram:$('#publishTelegram').checked, createGoogleDoc:$('#createGoogleDoc').checked, fileIds:state.files.map(f=>f.id) }; }
-function renderFiles(){ $('#fileList').innerHTML=state.files.map(f=>`<div class="file-chip"><span>${escapeHtml(f.originalName)}</span><span class="file-meta">${escapeHtml(f.kind)} · ${formatBytes(f.sizeBytes)}</span></div>`).join(''); }
+const jeeSyllabus = {
+ Physics:{topics:['Mechanics','Thermal Physics','Waves and Oscillations','Electrostatics','Current Electricity','Magnetism','Electromagnetic Induction','Optics','Modern Physics'],chapters:['Units and Measurements','Motion in a Straight Line','Motion in a Plane','Laws of Motion','Work, Energy and Power','System of Particles and Rotational Motion','Gravitation','Mechanical Properties of Solids','Mechanical Properties of Fluids','Thermal Properties of Matter','Thermodynamics','Kinetic Theory','Oscillations','Waves','Electric Charges and Fields','Electrostatic Potential and Capacitance','Current Electricity','Moving Charges and Magnetism','Magnetism and Matter','Electromagnetic Induction','Alternating Current','Electromagnetic Waves','Ray Optics and Optical Instruments','Wave Optics','Dual Nature of Radiation and Matter','Atoms','Nuclei','Semiconductor Electronics']},
+ Chemistry:{topics:['Physical Chemistry','Organic Chemistry','Inorganic Chemistry'],chapters:['Some Basic Concepts of Chemistry','Structure of Atom','Classification of Elements and Periodicity','Chemical Bonding and Molecular Structure','States of Matter','Thermodynamics','Equilibrium','Redox Reactions','Hydrogen','The s-Block Elements','The p-Block Elements','Organic Chemistry: Some Basic Principles and Techniques','Hydrocarbons','Environmental Chemistry','The Solid State','Solutions','Electrochemistry','Chemical Kinetics','Surface Chemistry','General Principles and Processes of Isolation of Elements','The p-Block Elements (Class 12)','The d- and f-Block Elements','Coordination Compounds','Haloalkanes and Haloarenes','Alcohols, Phenols and Ethers','Aldehydes, Ketones and Carboxylic Acids','Amines','Biomolecules','Polymers','Chemistry in Everyday Life']},
+ Maths:{topics:['Algebra','Trigonometry','Coordinate Geometry','Calculus','Vectors and 3D Geometry','Probability and Statistics'],chapters:['Sets','Relations and Functions','Trigonometric Functions','Complex Numbers and Quadratic Equations','Linear Inequalities','Permutations and Combinations','Binomial Theorem','Sequences and Series','Straight Lines','Conic Sections','Introduction to Three Dimensional Geometry','Limits and Derivatives','Statistics','Probability','Inverse Trigonometric Functions','Matrices','Determinants','Continuity and Differentiability','Applications of Derivatives','Integrals','Applications of Integrals','Differential Equations','Vector Algebra','Three Dimensional Geometry','Linear Programming']}
+};
+function selectedSubject(formId){return $('#'+formId).dataset.selectedSubject||'';}
+function populateSuggestions(kind){const isPdf=kind==='pdf',subject=selectedSubject(isPdf?'pdfForm':'automationForm'),names=subject?[subject]:Object.keys(jeeSyllabus),topics=[...new Set(names.flatMap(name=>jeeSyllabus[name].topics))],chapters=[...new Set(names.flatMap(name=>jeeSyllabus[name].chapters))],topicList=$('#'+(isPdf?'pdfTopicSuggestions':'topicSuggestions')),chapterList=$('#'+(isPdf?'pdfChapterSuggestions':'chapterSuggestions'));topicList.innerHTML=topics.map(item=>'<option value="'+escapeHtml(item)+'"></option>').join('');chapterList.innerHTML=chapters.map(item=>'<option value="'+escapeHtml(item)+'"></option>').join('');}
+function setCreateTab(kind){$$('[data-create-tab]').forEach(tab=>{const active=tab.dataset.createTab===kind;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});$$('[data-create-panel]').forEach(panel=>{const active=panel.dataset.createPanel===kind;panel.classList.toggle('hidden',!active);panel.setAttribute('aria-hidden',String(!active));});updateCreateValidation();}
+function updateCreateValidation(){const pdfForm=$('#pdfForm'),customForm=$('#automationForm');if(!pdfForm||!customForm)return;const pdfSubject=pdfForm.dataset.selectedSubject||'',pdfHasContext=Boolean($('#pdfInstruction').value.trim()||pdfSubject||$('#pdfTopic').value.trim()||$('#pdfChapter').value.trim()),pdfCount=state.pdfFiles.length,pdfCountValue=$('#pdfRequestedCount').value,pdfCountValid=!pdfCountValue||(Number.isInteger(Number(pdfCountValue))&&Number(pdfCountValue)>=1&&Number(pdfCountValue)<=1000),pdfValid=pdfCount>0&&pdfHasContext&&pdfCountValid;$('#pdfSubmitButton').disabled=!pdfValid;$('#pdfUploadError').textContent=pdfCount?'':'Add at least one PDF to continue.';$('#pdfInstructionError').textContent=pdfHasContext?'':'Add an instruction or choose a subject, topic, or chapter.';$('#pdfOptionsError').textContent=pdfCountValid?'':'Enter a count between 1 and 1,000.';const instruction=$('#instruction').value.trim(),countValue=$('#requestedCount').value,countValid=!countValue||(Number.isInteger(Number(countValue))&&Number(countValue)>=1&&Number(countValue)<=1000);$('#automationSubmitButton').disabled=!instruction||!countValid;$('#automationInstructionError').textContent=instruction?'':'Enter task instructions to continue.';$('#automationOptionsError').textContent=countValid?'':'Enter a count between 1 and 1,000.';}
+function collectPayload(){ const subject=$('#automationForm').dataset.selectedSubject||'';return { instruction:$('#instruction').value.trim(), branch:$('#branch').value, topic:$('#topic').value.trim()||subject, chapter:$('#chapter').value.trim(), requestedCount:$('#requestedCount').value?Number($('#requestedCount').value):null, publishToTelegram:$('#publishTelegram').checked, createGoogleDoc:$('#createGoogleDoc').checked, fileIds:state.files.map(f=>f.id) }; }
+function renderFiles(){ $('#fileCounter').textContent=state.files.length+' / 30 files';$('#fileList').innerHTML=state.files.map(f=>`<div class="file-chip"><span class="file-name">${escapeHtml(f.originalName)}</span><span class="file-meta">${formatBytes(f.sizeBytes)}</span><button type="button" class="remove-file" data-file-remove="${escapeHtml(f.id)}" aria-label="Remove ${escapeHtml(f.originalName)}">×</button></div>`).join('');updateCreateValidation(); }
 function renderRouter(output, low=false){
   const confidence=Math.max(0,Math.min(100,Math.round(Number(output?.confidence||0)*100)));
   const branch=String(output?.branch||'unknown').replaceAll('_',' ');
@@ -154,35 +163,31 @@ function renderRouter(output, low=false){
 }
 
 
-function pdfExecutionRow(ex) { return `<button class="execution-item" data-pdf-execution-id="${escapeHtml(ex.id)}"><div><div class="execution-title">${escapeHtml(ex.topic || ex.chapter || ex.instruction)}</div><div class="execution-meta">${ex.status} · ${formatDate(ex.created_at)}</div></div><span class="status-pill">${escapeHtml(ex.status)}</span></button>`; }
-function renderPdfExecutions(){
-  const rows=(state.executions||[]).filter(ex=>ex.branch==='pdf_questions');
-  $('#pdfExecutionList').innerHTML=rows.length?rows.map(pdfExecutionRow).join(''):`<div class="empty-panel"><p>No PDF executions yet. Your safeguards are ready for the first batch.</p></div>`;
-  $('#pdfPipelineSafeguards')?.classList.toggle('hidden',Boolean(rows.length));
-}
 function renderPdfFiles(){
   $('#pdfFileCounter').textContent=`${state.pdfFiles.length} / 30 PDFs`;
-  $('#pdfFileList').innerHTML=state.pdfFiles.map(f=>`<div class="file-chip"><span>${escapeHtml(f.originalName)}</span><span class="file-meta">${formatBytes(f.sizeBytes)}</span><button type="button" class="remove-file" data-pdf-remove="${escapeHtml(f.id)}" aria-label="Remove ${escapeHtml(f.originalName)}">×</button></div>`).join('');
+  $('#pdfFileList').innerHTML=state.pdfFiles.map(f=>`<div class="file-chip"><span class="file-name">${escapeHtml(f.originalName)}</span><span class="file-meta">${formatBytes(f.sizeBytes)}</span><button type="button" class="remove-file" data-pdf-remove="${escapeHtml(f.id)}" aria-label="Remove ${escapeHtml(f.originalName)}">×</button></div>`).join('');
+  updateCreateValidation();
 }
-function pdfPayload(){ return { instruction:$('#pdfInstruction').value.trim(), branch:'pdf_questions', topic:$('#pdfTopic').value.trim(), chapter:$('#pdfChapter').value.trim(), requestedCount:$('#pdfRequestedCount').value?Number($('#pdfRequestedCount').value):null, publishToTelegram:false, createGoogleDoc:false, fileIds:state.pdfFiles.map(f=>f.id) }; }
+function pdfPayload(){ const subject=$('#pdfForm').dataset.selectedSubject||'';const topic=$('#pdfTopic').value.trim()||subject;const chapter=$('#pdfChapter').value.trim();const instruction=$('#pdfInstruction').value.trim()||('Extract JEE questions for '+[topic,chapter].filter(Boolean).join(' — ')+' from the uploaded PDFs.');return { instruction, branch:'pdf_questions', topic, chapter, requestedCount:$('#pdfRequestedCount').value?Number($('#pdfRequestedCount').value):null, publishToTelegram:$('#pdfPublishTelegram').checked, createGoogleDoc:$('#pdfCreateGoogleDoc').checked, fileIds:state.pdfFiles.map(f=>f.id) }; }
 async function handlePdfFiles(fileList){
-  const incoming=Array.from(fileList||[]); if(!incoming.length)return;
+  const incoming=Array.from(fileList||[]);if(!incoming.length)return;
   const capacity=30-state.pdfFiles.length;
   if(capacity<=0){toast('This batch already contains 30 PDFs. Remove a file before adding another.','error');return;}
   const pdfs=incoming.filter(file=>file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'));
-  if(pdfs.length!==incoming.length)toast('Non-PDF files were skipped.','error');
-  const selected=pdfs.slice(0,capacity);
-  if(pdfs.length>capacity)toast(`Only the first ${capacity} PDFs fit in this batch.`,'error');
-  if(!selected.length)return;
-  try{const data=await api.uploadFiles(selected);const saved=(data.files||[]).filter(f=>f.kind==='pdf');state.pdfFiles.push(...saved);renderPdfFiles();toast(`${saved.length} PDF file(s) added to the batch.`,'success');}
+  if(pdfs.length!==incoming.length)toast('Only PDF files can be added here.','error');
+  const withinLimit=pdfs.filter(file=>file.size<=50*1024*1024);
+  if(withinLimit.length!==pdfs.length)toast('Files larger than 50 MB were skipped.','error');
+  const selected=withinLimit.slice(0,capacity);
+  if(withinLimit.length>capacity)toast('Only the first '+capacity+' PDFs fit in this batch.','error');
+  if(!selected.length){updateCreateValidation();return;}
+  try{const data=await api.uploadFiles(selected);const saved=(data.files||[]).filter(f=>f.kind==='pdf');state.pdfFiles.push(...saved);renderPdfFiles();toast(saved.length+' PDF file(s) added to the batch.','success');}
   catch(e){toast(e.message,'error');}
   $('#pdfFilesInput').value='';
 }
 async function handlePdfRun(e){
-  e.preventDefault();const payload=pdfPayload();
-  if(!payload.instruction){toast('Enter the PDF processing instruction.','error');return;}
-  if(!payload.fileIds.length){toast('Upload at least one PDF.','error');return;}
-  try{const data=await api.runAutomation(payload);toast(`PDF execution queued: ${data.executionId}`,'success');state.pdfFiles=[];renderPdfFiles();await refreshExecutions();await showPdfExecution(data.executionId);}
+  e.preventDefault();updateCreateValidation();const payload=pdfPayload();
+  if(!payload.fileIds.length||!($('#pdfInstruction').value.trim()||$('#pdfForm').dataset.selectedSubject||$('#pdfTopic').value.trim()||$('#pdfChapter').value.trim()))return;
+  try{const data=await api.runAutomation(payload);toast('Extraction queued: '+data.executionId,'success');state.pdfFiles=[];renderPdfFiles();await refreshExecutions();await showPdfExecution(data.executionId);}
   catch(err){toast(err.message,'error');}
 }
 async function showPdfExecution(id){
@@ -199,14 +204,14 @@ async function showPdfExecution(id){
 function renderAuditPanel(){
   const root=$('#pdfAuditPanel');
   if(!state.pdfAudit){
-    root.innerHTML=`<div class="audit-head"><h3>5-Layer Final PDF Audit</h3><span class="status-pill warning">Pending</span></div><p class="muted">The final audit becomes available after PDF compilation and audit processing complete.</p><a id="compiledPdfBtn" class="primary-button audit-download hidden" href="#" target="_blank" rel="noopener">↓ Download compiled PDF</a>`;
+    root.innerHTML=`<div class="audit-head"><h3>Final checks</h3><span class="status-pill warning">Pending</span></div><p class="muted">The final audit becomes available after PDF compilation and audit processing complete.</p><a id="compiledPdfBtn" class="primary-button audit-download hidden" href="#" target="_blank" rel="noopener">↓ Download compiled PDF</a>`;
     return;
   }
   const {audit={},compiledPdf={}}=state.pdfAudit;
   const layers=[['Structural integrity',audit.structural_ok],['Content reconciliation',audit.content_reconciled],['Visual validation',audit.visual_ok],['Diagram validation',audit.diagrams_ok],['Completion gate',audit.completion_gate_passed]];
   const rawScore=Number(audit.overall_score),score=Number.isFinite(rawScore)?Math.round(rawScore<=1?rawScore*100:rawScore):null;
   const scoreText=score===null?'—':`${score}%`;
-  root.innerHTML=`<div class="audit-head"><h3>5-Layer Final PDF Audit</h3><span class="status-pill ${audit.completion_gate_passed?'success':'warning'}">${audit.completion_gate_passed?'Audit passed':'Review required'}</span></div>
+  root.innerHTML=`<div class="audit-head"><h3>Final checks</h3><span class="status-pill ${audit.completion_gate_passed?'success':'warning'}">${audit.completion_gate_passed?'Audit passed':'Review required'}</span></div>
     <div class="audit-overview"><div><div class="eyebrow">FINAL VALIDATION</div><p>Compiled ${escapeHtml(compiledPdf.page_count??'—')} pages · ${escapeHtml(compiledPdf.question_count??'—')} questions · ${escapeHtml(compiledPdf.diagram_count??'—')} diagrams</p></div><div class="audit-score">${escapeHtml(scoreText)}</div></div>
     <div class="audit-layers">${layers.map(([name,passed])=>`<div class="audit-layer ${passed?'pass':'fail'}"><strong>${escapeHtml(name)}</strong><span>${passed?'✓ Passed':'! Needs attention'}</span></div>`).join('')}</div>
     ${(audit.issues||[]).length?`<div class="audit-issues"><strong>Audit findings:</strong> ${escapeHtml((audit.issues||[]).map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' · '))}</div>`:''}
@@ -224,7 +229,7 @@ function currentPdfQuestions(){
 }
 function renderPdfPreview(data){
   $('#pdfPreviewPanel').classList.remove('hidden');const s=data.summary||{};
-  $('#pdfPreviewTitle').textContent=`PDF Studio · ${data.execution.id}`;
+  $('#pdfPreviewTitle').textContent=`Run · ${data.execution.id}`;
   $('#pdfPreviewSummary').textContent=`${s.total||0} questions · ${s.verified||0} verified · ${s.needs_review||0} needs review · ${s.rejected||0} rejected · ${s.duplicates||0} duplicate candidates · ${s.diagrams||0} diagrams`;
   $('#pdfFinalizeBtn').disabled=Boolean(s.needs_review||s.rejected);renderAuditPanel();renderPdfQuestionList();
 }
@@ -246,9 +251,9 @@ function renderDiagramReview(diagram){
   const result=state.diagramReviews[diagram.id],reviews=result?.reviews||[],latest=reviews[reviews.length-1];
   const raw=latest?.score,parsed=raw===null||raw===undefined||raw===''?NaN:Number(raw),score=Number.isFinite(parsed)?Math.max(0,Math.min(100,Math.round(parsed<=1?parsed*100:parsed))):null;
   const approved=score!==null&&score>=90;
-  return `<div class="diagram-meta"><span class="status-pill info">7-tool diagram engine</span><span class="status-pill ${approved?'success':'warning'}">${score===null?'Vision review pending':approved?'Vision approved':'Review below threshold'}</span></div>
-    <div class="diagram-score-wrap"><div class="diagram-score-line"><strong class="diagram-score">${score===null?'—':`${score}%`}</strong><span class="diagram-score-note">Vision Approval · 90% target</span></div><div class="score-track" role="meter" aria-label="Vision approval score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${score??0}"><span style="width:${score??0}%"></span><i class="score-threshold" aria-hidden="true"></i></div></div>
-    ${latest?`<details class="diagram-review"><summary>5-criterion rubric · ${reviews.length} review(s)</summary><p class="muted">${escapeHtml(latest.decision||'Review completed')} · ${escapeHtml(latest.reviewer_provider||'Vision reviewer')}</p>${renderRubric(latest.rubric)}${latest.critique?`<p class="muted">${escapeHtml(latest.critique)}</p>`:''}${(latest.hardFailures||[]).length?`<div class="review-issues">Hard checks: ${escapeHtml(latest.hardFailures.join(' · '))}</div>`:''}</details>`:'<p class="muted">Diagram review data is not available yet.</p>'}`;
+  return `<div class="diagram-meta"><span class="status-pill info">Diagram review</span><span class="status-pill ${approved?'success':'warning'}">${score===null?'Vision review pending':approved?'Vision approved':'Review below threshold'}</span></div>
+    <div class="diagram-score-wrap"><div class="diagram-score-line"><strong class="diagram-score">${score===null?'—':`${score}%`}</strong><span class="diagram-score-note">Review score</span></div><div class="score-track" role="meter" aria-label="Vision approval score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${score??0}"><span style="width:${score??0}%"></span><i class="score-threshold" aria-hidden="true"></i></div></div>
+    ${latest?`<details class="diagram-review"><summary>Review details · ${reviews.length} review(s)</summary><p class="muted">${escapeHtml(latest.decision||'Review completed')} · ${escapeHtml(latest.reviewer_provider||'Vision reviewer')}</p>${renderRubric(latest.rubric)}${latest.critique?`<p class="muted">${escapeHtml(latest.critique)}</p>`:''}${(latest.hardFailures||[]).length?`<div class="review-issues">Hard checks: ${escapeHtml(latest.hardFailures.join(' · '))}</div>`:''}</details>`:'<p class="muted">Diagram review data is not available yet.</p>'}`;
 }
 function renderPdfQuestion(q){
   const issues=q.issues||[],opts=q.options||[],cls=q.status==='rejected'?'rejected':q.status==='needs_review'?'needs-review':'';
@@ -270,11 +275,11 @@ async function handlePdfQuestionAction(action,id,card){
   }catch(e){toast(e.message,'error');}
 }
 
-async function handleFiles(files){ if(!files.length)return; try{ const data=await api.uploadFiles([...files]); state.files.push(...data.files); renderFiles(); toast(`${data.files.length} file(s) uploaded.`, 'success'); }catch(e){ toast(e.message,'error'); } }
+async function handleFiles(files){const incoming=Array.from(files||[]);if(!incoming.length)return;const capacity=30-state.files.length;const accepted=incoming.filter(file=>file.size<=50*1024*1024).slice(0,Math.max(0,capacity));if(accepted.length!==incoming.length)toast('Some files were skipped: maximum 30 files and 50 MB each.','error');if(!accepted.length){updateCreateValidation();return;}try{const data=await api.uploadFiles(accepted);state.files.push(...(data.files||[]));renderFiles();toast((data.files||[]).length+' file(s) uploaded.','success');}catch(e){toast(e.message,'error');}$('#filesInput').value='';}
 
 async function handlePreview(){ const payload=collectPayload(); if(!payload.instruction){toast('Enter an instruction first.','error');return;} try{const data=await api.previewRouter(payload); renderRouter(data.output,data.lowConfidence); if(data.lowConfidence) toast('Router confidence is low; choose a branch manually before running.','error');}catch(e){toast(e.message,'error');}}
 
-async function handleRun(event){ event.preventDefault(); const payload=collectPayload(); if(!payload.instruction){toast('Enter an instruction.','error');return;} try{const data=await api.runAutomation(payload); toast(`Execution queued: ${data.executionId}`,'success'); showExecution(data.executionId); refreshExecutions(); }catch(e){toast(e.message,'error');}}
+async function handleRun(event){event.preventDefault();updateCreateValidation();const payload=collectPayload();if(!payload.instruction)return;try{const data=await api.runAutomation(payload);toast('Task queued: '+data.executionId,'success');showExecution(data.executionId);refreshExecutions();}catch(e){toast(e.message,'error');}}
 
 async function showExecution(id,{updateHash=true}={}){ if(updateHash){const nextHash=`#runs/${encodeURIComponent(id)}`;if(location.hash!==nextHash)location.hash=nextHash;} const drawer=$('#executionDrawer'); drawer.classList.remove('hidden'); $('#drawerTitle').textContent=id; $('#drawerStatus').textContent='Loading…'; $('#drawerSteps').innerHTML=''; $('#drawerLogs').textContent=''; try{ const data=await api.execution(id); renderDrawer(data); subscribeExecution(id); }catch(e){toast(e.message,'error');}}
 function renderDrawer(data){ state.selectedExecution=data; $('#drawerStatus').textContent=`${data.status} · ${data.branch||'routing pending'} · ${data.progress||0}%`; $('#drawerProgress').style.width=`${data.progress||0}%`; $('#drawerSteps').innerHTML=(data.steps||[]).map(s=>`<div class="step"><div class="state">${s.status==='completed'?'✓':s.status==='running'?'⏳':s.status==='failed'?'!':'○'}</div><div><div class="name">${escapeHtml(s.action)}</div><div class="meta">${s.service} · ${s.status}${s.error_message?` · ${escapeHtml(s.error_message)}`:''}</div></div><div class="meta">${s.duration_ms?`${s.duration_ms}ms`:''}</div></div>`).join(''); }
@@ -310,7 +315,13 @@ $('#executionDrawer').addEventListener('click',e=>{if(e.target===$('#executionDr
 $('#closeDiagramLightbox').addEventListener('click',closeDiagramLightbox);
 $('#diagramLightbox').addEventListener('click',e=>{if(e.target===$('#diagramLightbox'))closeDiagramLightbox();});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#avatarMenu').classList.contains('hidden')){$('#avatarMenu').classList.add('hidden');$('#avatarBtn').setAttribute('aria-expanded','false');$('#avatarBtn').focus();return;}if(!$('#diagramLightbox').classList.contains('hidden')){closeDiagramLightbox();return;}if(!$('#executionDrawer').classList.contains('hidden')){closeExecutionDrawer();return;}if($('#sidebar').classList.contains('open'))closeMobileSidebar();});
+document.addEventListener('click',event=>{const tab=event.target.closest('[data-create-tab]');if(tab){setCreateTab(tab.dataset.createTab);return;}const chip=event.target.closest('[data-subject]');if(chip){const group=chip.closest('[data-subject-group]'),kind=group.dataset.subjectGroup,form=$('#'+(kind==='pdf'?'pdfForm':'automationForm'));form.dataset.selectedSubject=chip.dataset.subject;group.querySelectorAll('[data-subject]').forEach(item=>{const active=item===chip;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active));});populateSuggestions(kind);updateCreateValidation();return;}const removeCustom=event.target.closest('[data-file-remove]');if(removeCustom){state.files=state.files.filter(file=>file.id!==removeCustom.dataset.fileRemove);renderFiles();return;}});
+['pdf','custom'].forEach(populateSuggestions);$('#pdfForm').addEventListener('input',updateCreateValidation);$('#automationForm').addEventListener('input',updateCreateValidation);updateCreateValidation();
 $('#uploadDrop').addEventListener('click',()=>$('#filesInput').click());
+$('#uploadDrop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#filesInput').click();}});
+$('#uploadDrop').addEventListener('dragover',e=>{e.preventDefault();$('#uploadDrop').classList.add('drag-over');});
+$('#uploadDrop').addEventListener('dragleave',()=>$('#uploadDrop').classList.remove('drag-over'));
+$('#uploadDrop').addEventListener('drop',e=>{e.preventDefault();$('#uploadDrop').classList.remove('drag-over');handleFiles(e.dataTransfer.files);});
 $('#filesInput').addEventListener('change',e=>handleFiles(e.target.files));
 $('#previewRoute').addEventListener('click',handlePreview);
 $('#automationForm').addEventListener('submit',handleRun);
