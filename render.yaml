@@ -10,6 +10,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: AUTH_REQUIRED
+        value: "false"
       - key: PORT
         value: "10000"
       - key: HOST
