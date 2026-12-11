@@ -1,15 +1,10 @@
 import * as api from './api.js';
 
-const state = { user: null, files: [], pdfFiles: [], executions: [], config: null, health: null, selectedExecution: null, stream: null, pdfExecution: null };
+const state = { user: null, files: [], pdfFiles: [], executions: [], config: null, health: null, selectedExecution: null, stream: null, pdfExecution: null, pdfAudit: null, diagramReviews: {}, pdfFilter: 'all', pdfSearch: '' };
 const featureMeta = [
-  { id:'pdf', title:'PDF Questions', icon:'▤', description:'PDF → questions → three-pass verification → review-ready output.', phase:'Phase 2', enabled:true, branch:'pdf_questions' },
-  { id:'news', title:'JEE News', icon:'⌁', description:'Fresh web research → editor → source-aware post.', phase:'Phase 7', enabled:false, branch:'jee_news' },
-  { id:'polls', title:'Polls', icon:'◉', description:'Question generation → Telegram poll → 24h lifecycle.', phase:'Phase 4', enabled:false, branch:'polls' },
-  { id:'formula', title:'Formula Sheets', icon:'ƒ', description:'Formula collection → validation → sheet generation.', phase:'Phase 5', enabled:false, branch:'formula_sheet' },
-  { id:'notes', title:'Notes', icon:'✎', description:'Photo/PDF/topic → structured educational notes.', phase:'Phase 6', enabled:false, branch:'notes' }
+  { id:'pdf', title:'PDF Studio', icon:'▤', description:'PDF ingestion → multi-pass extraction → diagram review → final audit.', phase:'Phase 3', enabled:true, branch:'pdf_questions' }
 ];
-const viewTitles = { dashboard:['Dashboard','Private control plane for your JEE channel.'], new:['New Automation','Describe, route, queue, and monitor a job.'], executions:['Executions','Persistent background execution history.'], pdf:['PDF Questions','Phase 2 — complete extraction, verification, review, and preview.'], news:['JEE News','Phase 7 — branch processor not enabled yet.'], polls:['Polls','Phase 4 — branch processor not enabled yet.'], formula:['Formula Sheets','Phase 5 — branch processor not enabled yet.'], notes:['Notes','Phase 6 — branch processor not enabled yet.'], scheduler:['Scheduler','Scheduling foundation lands with the branch implementations.'], settings:['Settings','Provider configuration stays server-side.'] };
-
+const viewTitles = { dashboard:['Dashboard','Your Phase 3 control room for verified JEE workflows.'], new:['New Automation','Describe, route, queue, and monitor a job.'], executions:['Executions','Persistent background execution history.'], pdf:['PDF Studio','Phase 3 — extraction, verification, diagram review, and final audit.'], health:['System Health','Live status of the services powering your workspace.'] };
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 
@@ -18,16 +13,15 @@ function formatDate(value){ if(!value)return '—'; const d=new Date(value.inclu
 function statusClass(ok){ return ok ? 'ok' : 'warn'; }
 
 function setAuthVisible(authenticated) {
+  $('#app').classList.toggle('hidden', !authenticated);
   $('#loginView').classList.toggle('hidden', authenticated);
-  $$('.view').forEach(v=>v.classList.toggle('hidden', !authenticated));
-  $('#sidebar').classList.toggle('hidden', !authenticated);
   $('#logoutBtn').classList.toggle('hidden', !authenticated);
 }
 
 function showView(name) {
   if (!state.user) return;
   $$('.view').forEach(v=>v.classList.add('hidden'));
-  const target = name === 'dashboard' ? $('#dashboardView') : name === 'new' ? $('#newView') : name === 'pdf' ? $('#pdfView') : name === 'executions' ? $('#executionsView') : $('#placeholderView');
+  const target = name === 'dashboard' ? $('#dashboardView') : name === 'new' ? $('#newView') : name === 'pdf' ? $('#pdfView') : name === 'executions' ? $('#executionsView') : name === 'health' ? $('#healthView') : $('#placeholderView');
   target.classList.remove('hidden');
   const [title, subtitle] = viewTitles[name] || viewTitles.dashboard;
   $('#pageTitle').textContent = title; $('#pageSubtitle').textContent = subtitle;
@@ -35,10 +29,11 @@ function showView(name) {
   if (name === 'dashboard') renderDashboard();
   if (name === 'executions') renderExecutions();
   if (name === 'pdf') { renderPdfExecutions(); }
-  if (name !== 'dashboard' && name !== 'new' && name !== 'pdf' && name !== 'executions') {
+  if (name === 'health') { renderStatus(); $('#healthSummary').textContent = `Last checked ${new Date().toLocaleTimeString()} · ${state.health?.status || 'unknown'}`; }
+  if (name !== 'dashboard' && name !== 'new' && name !== 'pdf' && name !== 'executions' && name !== 'health') {
     const meta = featureMeta.find(x=>x.id===name);
     $('#placeholderTitle').textContent = meta?.title || viewTitles[name]?.[0] || 'Feature';
-    $('#placeholderText').textContent = meta?.enabled ? 'This surface is enabled.' : `${meta?.phase || 'A later phase'} is required before this branch can run. The Phase 1 control plane is live, but this branch is intentionally disabled rather than simulated.`;
+    $('#placeholderText').textContent = `${meta?.phase || 'A future phase'} is required before this workspace can run. It is intentionally disabled rather than simulated.`;
   }
   $('#sidebar').classList.remove('open');
 }
@@ -51,7 +46,8 @@ function renderStatus(){
   const items=[
     ['Database',h.database],['Redis',h.redis],['Gemini',h.gemini],['Telegram',h.telegram],['Google',h.google],['Worker',h.worker]
   ];
-  $('#statusGrid').innerHTML=items.map(([name,s])=>`<div class="status-card"><h4>${name}</h4><div class="status"><span class="dot ${statusClass(s?.ok)}"></span>${s?.status||'unknown'}</div></div>`).join('');
+  const html=items.map(([name,s])=>`<div class="status-card"><h4>${escapeHtml(name)}</h4><div class="status"><span class="dot ${s?.ok?'ok':s?.configured?'ok':'warn'}"></span>${escapeHtml(s?.status|| (s?.configured?'configured':'unknown'))}</div></div>`).join('');
+  $('#statusGrid').innerHTML=html; $('#healthGrid').innerHTML=html;
 }
 
 function renderDashboard(){
@@ -76,49 +72,116 @@ function escapeHtml(v){ return String(v??'').replaceAll('&','&amp;').replaceAll(
 
 function collectPayload(){ return { instruction:$('#instruction').value.trim(), branch:$('#branch').value, topic:$('#topic').value.trim(), chapter:$('#chapter').value.trim(), requestedCount:$('#requestedCount').value?Number($('#requestedCount').value):null, publishToTelegram:$('#publishTelegram').checked, createGoogleDoc:$('#createGoogleDoc').checked, fileIds:state.files.map(f=>f.id) }; }
 function renderFiles(){ $('#fileList').innerHTML=state.files.map(f=>`<div class="file-chip"><span>${escapeHtml(f.originalName)}</span><span>${f.kind} · ${(f.sizeBytes/1024/1024).toFixed(2)} MB</span></div>`).join(''); }
-function renderRouter(output, low=false){ $('#routerPreview').textContent=JSON.stringify(output,null,2); $('#confidenceFill').style.width=`${Math.round((output.confidence||0)*100)}%`; $('#routeMessage').textContent=low?`Low confidence (${Math.round(output.confidence*100)}%). Choose a branch manually before running.`:`Router confidence: ${Math.round(output.confidence*100)}% · branch: ${output.branch}`; }
+function renderRouter(output, low=false){
+  const confidence=Math.max(0,Math.min(100,Math.round(Number(output?.confidence||0)*100)));
+  const branch=String(output?.branch||'unknown').replaceAll('_',' ');
+  const summary=output?.summary||output?.reasoning||output?.message||'The router selected a processing path based on the instruction and supplied files.';
+  $('#routerPreview').textContent=JSON.stringify(output,null,2); $('#confidenceFill').style.width=`${confidence}%`;
+  $('#routeDecision').classList.remove('empty-route');
+  $('#routeDecision').innerHTML=`<span class="route-branch">${escapeHtml(branch.toUpperCase())}</span><strong>${low?'Manual confirmation recommended':'Route selected'}</strong><div class="route-summary">${escapeHtml(summary)}</div><div class="muted">Confidence · ${confidence}%</div>`;
+  $('#routeMessage').textContent=low?'Confidence is below the routing threshold. Choose a branch manually before running.':`Ready to queue · ${confidence}% confidence`;
+}
 
 
 function pdfExecutionRow(ex) { return `<button class="execution-item" data-pdf-execution-id="${escapeHtml(ex.id)}"><div><div class="execution-title">${escapeHtml(ex.topic || ex.chapter || ex.instruction)}</div><div class="execution-meta">${ex.status} · ${formatDate(ex.created_at)}</div></div><span class="status-pill">${escapeHtml(ex.status)}</span></button>`; }
 function renderPdfExecutions(){ const rows=(state.executions||[]).filter(ex=>ex.branch==='pdf_questions'); $('#pdfExecutionList').innerHTML=rows.length?rows.map(pdfExecutionRow).join(''):`<div class="empty-panel"><p>No PDF executions yet.</p></div>`; }
-function renderPdfFiles(){ $('#pdfFileList').innerHTML=state.pdfFiles.map(f=>`<div class="file-chip"><span>${escapeHtml(f.originalName)}</span><span>${(f.sizeBytes/1024/1024).toFixed(2)} MB</span></div>`).join(''); }
+function renderPdfFiles(){
+  $('#pdfFileCounter').textContent=`${state.pdfFiles.length} / 30 PDFs`;
+  $('#pdfFileList').innerHTML=state.pdfFiles.map(f=>`<div class="file-chip"><span>${escapeHtml(f.originalName)}</span><span class="file-meta">${(f.sizeBytes/1024/1024).toFixed(2)} MB</span><button type="button" class="remove-file" data-pdf-remove="${escapeHtml(f.id)}" aria-label="Remove ${escapeHtml(f.originalName)}">×</button></div>`).join('');
+}
 function pdfPayload(){ return { instruction:$('#pdfInstruction').value.trim(), branch:'pdf_questions', topic:$('#pdfTopic').value.trim(), chapter:$('#pdfChapter').value.trim(), requestedCount:$('#pdfRequestedCount').value?Number($('#pdfRequestedCount').value):null, publishToTelegram:false, createGoogleDoc:false, fileIds:state.pdfFiles.map(f=>f.id) }; }
-async function handlePdfFiles(files){ if(!files.length)return; try { const data=await api.uploadFiles([...files]); state.pdfFiles.push(...data.files.filter(f=>f.kind==='pdf')); renderPdfFiles(); if(data.files.some(f=>f.kind!=='pdf')) toast('Only PDF files are used by the PDF Questions branch.','error'); else toast(`${data.files.length} PDF file(s) uploaded.`,'success'); } catch(e){ toast(e.message,'error'); } }
-async function handlePdfRun(e){ e.preventDefault(); const payload=pdfPayload(); if(!payload.instruction){toast('Enter the PDF processing instruction.','error');return;} if(!payload.fileIds.length){toast('Upload at least one PDF.','error');return;} try{const data=await api.runAutomation(payload);toast(`PDF execution queued: ${data.executionId}`,'success');state.pdfFiles=[];renderPdfFiles();await refreshExecutions();showPdfExecution(data.executionId);}catch(err){toast(err.message,'error');} }
-async function showPdfExecution(id){ try{const data=await api.pdfExecution(id);state.pdfExecution=data;renderPdfPreview(data);}catch(e){toast(e.message,'error');} }
+async function handlePdfFiles(fileList){
+  const incoming=Array.from(fileList||[]); if(!incoming.length)return;
+  const capacity=30-state.pdfFiles.length;
+  if(capacity<=0){toast('This batch already contains 30 PDFs. Remove a file before adding another.','error');return;}
+  const pdfs=incoming.filter(file=>file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'));
+  if(pdfs.length!==incoming.length)toast('Non-PDF files were skipped.','error');
+  const selected=pdfs.slice(0,capacity);
+  if(pdfs.length>capacity)toast(`Only the first ${capacity} PDFs fit in this batch.`,'error');
+  if(!selected.length)return;
+  try{const data=await api.uploadFiles(selected);const saved=(data.files||[]).filter(f=>f.kind==='pdf');state.pdfFiles.push(...saved);renderPdfFiles();toast(`${saved.length} PDF file(s) added to the batch.`,'success');}
+  catch(e){toast(e.message,'error');}
+  $('#pdfFilesInput').value='';
+}
+async function handlePdfRun(e){
+  e.preventDefault();const payload=pdfPayload();
+  if(!payload.instruction){toast('Enter the PDF processing instruction.','error');return;}
+  if(!payload.fileIds.length){toast('Upload at least one PDF.','error');return;}
+  try{const data=await api.runAutomation(payload);toast(`PDF execution queued: ${data.executionId}`,'success');state.pdfFiles=[];renderPdfFiles();await refreshExecutions();await showPdfExecution(data.executionId);}
+  catch(err){toast(err.message,'error');}
+}
+async function showPdfExecution(id){
+  try{
+    const data=await api.pdfExecution(id);state.pdfExecution=data;state.pdfAudit=null;state.diagramReviews={};
+    const [auditResult]=await Promise.allSettled([api.pdfAudit(id)]);
+    if(auditResult.status==='fulfilled')state.pdfAudit=auditResult.value;
+    const diagramIds=[...new Set((data.questions||[]).map(q=>q.diagram?.id).filter(Boolean))];
+    const reviews=await Promise.allSettled(diagramIds.map(async diagramId=>[diagramId,await api.diagramReviews(diagramId)]));
+    for(const result of reviews)if(result.status==='fulfilled')state.diagramReviews[result.value[0]]=result.value[1];
+    renderPdfPreview(data);
+  }catch(e){toast(e.message,'error');}
+}
+function renderAuditPanel(){
+  const root=$('#pdfAuditPanel');
+  if(!state.pdfAudit){root.innerHTML='<div class="audit-head"><h3>5-Layer Final PDF Audit</h3><span class="status-pill warning">Pending</span></div><p class="muted">The final audit becomes available after PDF compilation and audit processing complete.</p>';$('#compiledPdfBtn').classList.add('hidden');return;}
+  const {audit={},compiledPdf={}}=state.pdfAudit;
+  const layers=[['Structural integrity',audit.structural_ok],['Content reconciliation',audit.content_reconciled],['Visual validation',audit.visual_ok],['Diagram validation',audit.diagrams_ok],['Completion gate',audit.completion_gate_passed]];
+  const score=Number(audit.overall_score),scoreText=Number.isFinite(score)?`${Math.round(score<=1?score*100:score)}% score`:'Score unavailable';
+  root.innerHTML=`<div class="audit-head"><h3>5-Layer Final PDF Audit</h3><span class="status-pill ${audit.completion_gate_passed?'success':'warning'}">${audit.completion_gate_passed?'Audit passed':'Review required'}</span></div><p class="muted">Compiled ${escapeHtml(compiledPdf.page_count??'—')} pages · ${escapeHtml(compiledPdf.question_count??'—')} questions · ${escapeHtml(compiledPdf.diagram_count??'—')} diagrams · ${escapeHtml(scoreText)}</p><div class="audit-layers">${layers.map(([name,passed])=>`<div class="audit-layer ${passed?'pass':'fail'}"><strong>${escapeHtml(name)}</strong><span>${passed?'✓ Passed':'! Needs attention'}</span></div>`).join('')}</div>${(audit.issues||[]).length?`<div class="audit-issues"><strong>Audit findings:</strong> ${escapeHtml((audit.issues||[]).map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' · '))}</div>`:''}`;
+  $('#compiledPdfBtn').href=api.compiledPdfUrl(state.pdfExecution.execution.id);$('#compiledPdfBtn').classList.remove('hidden');
+}
+function currentPdfQuestions(){
+  const questions=state.pdfExecution?.questions||[],search=state.pdfSearch.trim().toLowerCase();
+  return questions.filter(q=>{
+    const status=String(q.status||'').toLowerCase();
+    if(state.pdfFilter==='diagrams'&&!q.diagram)return false;
+    if(['verified','needs_review','rejected'].includes(state.pdfFilter)&&status!==state.pdfFilter)return false;
+    const haystack=[q.question_text||'',q.question_number||'',q.source_filename||'',q.id||''].join(' ').toLowerCase();
+    return !search||haystack.includes(search);
+  });
+}
 function renderPdfPreview(data){
-  $('#pdfPreviewPanel').classList.remove('hidden');
-  const s=data.summary||{};
-  $('#pdfPreviewTitle').textContent=`PDF Questions · ${data.execution.id}`;
+  $('#pdfPreviewPanel').classList.remove('hidden');const s=data.summary||{};
+  $('#pdfPreviewTitle').textContent=`PDF Studio · ${data.execution.id}`;
   $('#pdfPreviewSummary').textContent=`${s.total||0} questions · ${s.verified||0} verified · ${s.needs_review||0} needs review · ${s.rejected||0} rejected · ${s.duplicates||0} duplicate candidates · ${s.diagrams||0} diagrams`;
-  $('#pdfFinalizeBtn').disabled=Boolean(s.needs_review||s.rejected);
-  $('#pdfQuestionsList').innerHTML=(data.questions||[]).map(renderPdfQuestion).join('') || '<div class="empty-panel"><p>No questions were persisted.</p></div>';
+  $('#pdfFinalizeBtn').disabled=Boolean(s.needs_review||s.rejected);renderAuditPanel();renderPdfQuestionList();
+}
+function renderPdfQuestionList(){
+  const questions=currentPdfQuestions();
+  $('#pdfQuestionsList').innerHTML=questions.map(renderPdfQuestion).join('')||'<div class="panel empty-panel"><p>No questions match this filter.</p></div>';
+  if(window.renderMathInElement)document.querySelectorAll('.math-preview').forEach(el=>window.renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}],throwOnError:false,strict:'ignore'}));
+}
+function renderRubric(rubric){
+  if(!rubric||typeof rubric!=='object')return '<p class="muted">No rubric breakdown was returned.</p>';
+  const rows=Object.entries(rubric);if(!rows.length)return '<p class="muted">No rubric breakdown was returned.</p>';
+  return `<div class="rubric-list">${rows.map(([key,value])=>`<div class="rubric-row"><span>${escapeHtml(key.replaceAll('_',' '))}</span><strong>${escapeHtml(typeof value==='object'?JSON.stringify(value):value)}</strong></div>`).join('')}</div>`;
+}
+function renderDiagramReview(diagram){
+  if(!diagram)return '';
+  const result=state.diagramReviews[diagram.id],reviews=result?.reviews||[],latest=reviews[reviews.length-1];
+  const raw=Number(latest?.score),score=Number.isFinite(raw)?Math.round(raw<=1?raw*100:raw):null,approved=score!==null&&score>=90;
+  return `<div class="diagram-meta"><span class="status-pill">7-tool diagram engine</span><span class="status-pill ${approved?'success':'warning'}">${score===null?'Vision review pending':`Vision approval ${score}% · ${approved?'Approved':'Below 90%'}`}</span></div>${latest?`<details class="diagram-review"><summary>Vision rubric breakdown · ${reviews.length} review(s)</summary><p class="muted">${escapeHtml(latest.decision||'Review completed')} · ${escapeHtml(latest.reviewer_provider||'Vision reviewer')}</p>${renderRubric(latest.rubric)}${latest.critique?`<p class="muted">${escapeHtml(latest.critique)}</p>`:''}${(latest.hardFailures||[]).length?`<div class="review-issues">Hard checks: ${escapeHtml(latest.hardFailures.join(' · '))}</div>`:''}</details>`:'<p class="muted">Diagram review data is not available yet.</p>'}`;
 }
 function renderPdfQuestion(q){
-  const issues=(q.issues||[]); const opts=(q.options||[]);
-  const cls=q.status==='rejected'?'rejected':q.status==='needs_review'?'needs-review':'';
-  const diagram=q.diagram?`<img class="diagram-preview" src="/api/pdf/diagrams/${encodeURIComponent(q.diagram.id)}" alt="Generated educational diagram" loading="lazy" />`:'';
-  return `<article class="question-card ${cls}" data-question-card="${q.id}">
-    <div class="question-head"><div><div class="question-id">${escapeHtml(q.question_number||q.id)}</div><div class="question-source">${escapeHtml(q.source_filename||'source')} · pages ${escapeHtml(q.source_page_start)}-${escapeHtml(q.source_page_end)} · ${escapeHtml(q.status)}</div></div><span class="status-pill">${escapeHtml(q.status)}</span></div>
-    <textarea class="question-textarea" data-question-text>${escapeHtml(q.question_text)}</textarea>
+  const issues=q.issues||[],opts=q.options||[],cls=q.status==='rejected'?'rejected':q.status==='needs_review'?'needs-review':'';
+  const diagram=q.diagram?`<img class="diagram-preview" src="/api/pdf/diagrams/${encodeURIComponent(q.diagram.id)}" alt="Generated educational diagram" loading="lazy" />${renderDiagramReview(q.diagram)}`:'';
+  const question=String(q.question_text||'');
+  return `<article class="question-card ${cls}" data-question-card="${escapeHtml(q.id)}">
+    <div class="question-head"><div><div class="question-id">${escapeHtml(q.question_number||q.id)}</div><div class="question-source">${escapeHtml(q.source_filename||'source')} · pages ${escapeHtml(q.source_page_start)}–${escapeHtml(q.source_page_end)} · ${escapeHtml(String(q.status||'').replaceAll('_',' '))}</div></div><span class="status-pill ${escapeHtml(q.status)}">${escapeHtml(String(q.status||'').replaceAll('_',' '))}</span></div>
+    <textarea class="question-textarea" data-question-text>${escapeHtml(question)}</textarea><div class="math-preview" aria-label="Rendered mathematical preview">${escapeHtml(question)}</div>
     <div class="option-grid">${opts.map((o,i)=>`<input class="option-input" data-option value="${escapeHtml(o)}" placeholder="Option ${String.fromCharCode(65+i)}" />`).join('')}</div>
     ${issues.length?`<div class="review-issues"><strong>Issues:</strong> ${escapeHtml(issues.join(' · '))}</div>`:''}
-    ${q.duplicate_candidate?`<div class="review-issues"><strong>Duplicate candidate:</strong> review against another extracted question before finalizing.</div>`:''}
-    ${diagram}
-    <div class="question-actions"><button class="ghost-button" data-q-action="save" data-question-id="${q.id}">Save edit</button><button class="ghost-button" data-q-action="approve" data-question-id="${q.id}">Approve</button><button class="ghost-button" data-q-action="reject" data-question-id="${q.id}">Reject</button><button class="ghost-button" data-q-action="regenerate" data-question-id="${q.id}">Regenerate</button></div>
+    ${q.duplicate_candidate?'<div class="review-issues"><strong>Duplicate candidate:</strong> review against another extracted question before finalizing.</div>':''}${diagram}
+    <div class="question-actions"><button class="ghost-button" data-q-action="save" data-question-id="${escapeHtml(q.id)}">Save edit</button><button class="ghost-button" data-q-action="approve" data-question-id="${escapeHtml(q.id)}">Approve</button><button class="ghost-button" data-q-action="reject" data-question-id="${escapeHtml(q.id)}">Reject</button><button class="ghost-button" data-q-action="regenerate" data-question-id="${escapeHtml(q.id)}">Regenerate</button></div>
   </article>`;
 }
 async function handlePdfQuestionAction(action,id,card){
   try{
-    if(action==='save'){
-      const text=card.querySelector('[data-question-text]').value.trim();
-      const options=[...card.querySelectorAll('[data-option]')].map(x=>x.value.trim()).filter(Boolean);
-      await api.updatePdfQuestion(id,{questionText:text,options});
-      toast('Question edit saved as a new version.','success');
-    } else if(action==='approve'){ await api.approvePdfQuestion(id); toast('Question approved.','success'); }
-    else if(action==='reject'){ await api.rejectPdfQuestion(id); toast('Question rejected.','success'); }
-    else if(action==='regenerate'){ await api.regeneratePdfQuestion(id); toast('Regeneration queued. Refreshing shortly.','success'); }
-    if(state.pdfExecution) await showPdfExecution(state.pdfExecution.execution.id);
+    if(action==='save'){const text=card.querySelector('[data-question-text]').value.trim();const options=[...card.querySelectorAll('[data-option]')].map(x=>x.value.trim()).filter(Boolean);await api.updatePdfQuestion(id,{questionText:text,options});toast('Question edit saved as a new version.','success');}
+    else if(action==='approve'){await api.approvePdfQuestion(id);toast('Question approved.','success');}
+    else if(action==='reject'){await api.rejectPdfQuestion(id);toast('Question rejected.','success');}
+    else if(action==='regenerate'){await api.regeneratePdfQuestion(id);toast('Regeneration queued. Refreshing shortly.','success');}
+    if(state.pdfExecution)await showPdfExecution(state.pdfExecution.execution.id);
   }catch(e){toast(e.message,'error');}
 }
 
@@ -143,13 +206,23 @@ $('#previewRoute').addEventListener('click',handlePreview);
 $('#automationForm').addEventListener('submit',handleRun);
 
 
-$('#pdfUploadDrop').addEventListener('click',()=>$('#pdfFilesInput').click());
+$('#pdfUploadDrop').addEventListener('click',e=>{if(!e.target.closest('[data-pdf-remove]'))$('#pdfFilesInput').click();});
+$('#pdfUploadDrop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#pdfFilesInput').click();}});
 $('#pdfFilesInput').addEventListener('change',e=>handlePdfFiles(e.target.files));
+for(const eventName of ['dragenter','dragover'])$('#pdfUploadDrop').addEventListener(eventName,e=>{e.preventDefault();$('#pdfUploadDrop').classList.add('drag-over');});
+for(const eventName of ['dragleave','drop'])$('#pdfUploadDrop').addEventListener(eventName,e=>{e.preventDefault();$('#pdfUploadDrop').classList.remove('drag-over');if(eventName==='drop')handlePdfFiles(e.dataTransfer.files);});
+$('#pdfQuestionSearch').addEventListener('input',e=>{state.pdfSearch=e.target.value;renderPdfQuestionList();});
+$('#refreshHealthBtn').addEventListener('click',async()=>{await refreshHealth();$('#healthSummary').textContent=`Last checked ${new Date().toLocaleTimeString()} · ${state.health?.status||'unknown'}`;});
 $('#pdfForm').addEventListener('submit',handlePdfRun);
 $('#pdfFinalizeBtn').addEventListener('click',async()=>{ if(!state.pdfExecution)return; try{await api.finalizePdfExecution(state.pdfExecution.execution.id);toast('PDF execution finalized.','success');await showPdfExecution(state.pdfExecution.execution.id);await refreshExecutions();}catch(e){toast(e.message,'error');} });
+$('#pdfQuestionsList').addEventListener('input',e=>{if(e.target.matches('[data-question-text]')){const preview=e.target.closest('[data-question-card]')?.querySelector('.math-preview');if(preview){preview.textContent=e.target.value;if(window.renderMathInElement)window.renderMathInElement(preview,{delimiters:[{left:'$',right:'$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'
 $('#pdfRunNew').addEventListener('click',()=>{ window.scrollTo({top:0,behavior:'smooth'}); $('#pdfInstruction').focus(); });
 
 document.addEventListener('click',e=>{
+  const removePdf=e.target.closest('[data-pdf-remove]');
+  if(removePdf){state.pdfFiles=state.pdfFiles.filter(file=>file.id!==removePdf.dataset.pdfRemove);renderPdfFiles();return;}
+  const filter=e.target.closest('[data-pdf-filter]');
+  if(filter){state.pdfFilter=filter.dataset.pdfFilter;$('[data-pdf-filter]').forEach(tab=>{const active=tab===filter;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});renderPdfQuestionList();return;}
   const pdfExec=e.target.closest('[data-pdf-execution-id]');
   if(pdfExec){ showPdfExecution(pdfExec.dataset.pdfExecutionId); return; }
   const action=e.target.closest('[data-q-action]');
@@ -159,6 +232,46 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{ const viewButton=e.target.closest('[data-view]'); if(viewButton){const view=viewButton.dataset.view; if(viewButton.dataset.branch){$('#branch').value=viewButton.dataset.branch;} showView(view); return;} const row=e.target.closest('[data-execution-id]'); if(row)showExecution(row.dataset.executionId); });
 
 (async function boot(){
-  try{ const me=await api.getMe(); state.user=me.user; setAuthVisible(true); $('#userBadge').textContent=me.user.email; showView('dashboard'); await Promise.all([refreshHealth(),refreshExecutions()]); }
-  catch{ setAuthVisible(false); $('#loginView').classList.remove('hidden'); $('#pageTitle').textContent='Private dashboard'; $('#pageSubtitle').textContent='Sign in to continue.'; $('#sidebar').classList.add('hidden'); }
+  try{ const me=await api.getMe(); state.user=me.user; setAuthVisible(true); $('#bootView').classList.add('hidden'); $('#userBadge').textContent=me.user.email; showView('dashboard'); await Promise.all([refreshHealth(),refreshExecutions()]); }
+  catch{ state.user=null; setAuthVisible(false); $('#bootView').classList.add('hidden'); }
+})();
+,right:'
+$('#pdfRunNew').addEventListener('click',()=>{ window.scrollTo({top:0,behavior:'smooth'}); $('#pdfInstruction').focus(); });
+
+document.addEventListener('click',e=>{
+  const removePdf=e.target.closest('[data-pdf-remove]');
+  if(removePdf){state.pdfFiles=state.pdfFiles.filter(file=>file.id!==removePdf.dataset.pdfRemove);renderPdfFiles();return;}
+  const filter=e.target.closest('[data-pdf-filter]');
+  if(filter){state.pdfFilter=filter.dataset.pdfFilter;$('[data-pdf-filter]').forEach(tab=>{const active=tab===filter;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});renderPdfQuestionList();return;}
+  const pdfExec=e.target.closest('[data-pdf-execution-id]');
+  if(pdfExec){ showPdfExecution(pdfExec.dataset.pdfExecutionId); return; }
+  const action=e.target.closest('[data-q-action]');
+  if(action){ const card=action.closest('[data-question-card]'); handlePdfQuestionAction(action.dataset.qAction,action.dataset.questionId,card); return; }
+});
+
+document.addEventListener('click',e=>{ const viewButton=e.target.closest('[data-view]'); if(viewButton){const view=viewButton.dataset.view; if(viewButton.dataset.branch){$('#branch').value=viewButton.dataset.branch;} showView(view); return;} const row=e.target.closest('[data-execution-id]'); if(row)showExecution(row.dataset.executionId); });
+
+(async function boot(){
+  try{ const me=await api.getMe(); state.user=me.user; setAuthVisible(true); $('#bootView').classList.add('hidden'); $('#userBadge').textContent=me.user.email; showView('dashboard'); await Promise.all([refreshHealth(),refreshExecutions()]); }
+  catch{ state.user=null; setAuthVisible(false); $('#bootView').classList.add('hidden'); }
+})();
+,display:false}],throwOnError:false,strict:'ignore'});}}});
+$('#pdfRunNew').addEventListener('click',()=>{ window.scrollTo({top:0,behavior:'smooth'}); $('#pdfInstruction').focus(); });
+
+document.addEventListener('click',e=>{
+  const removePdf=e.target.closest('[data-pdf-remove]');
+  if(removePdf){state.pdfFiles=state.pdfFiles.filter(file=>file.id!==removePdf.dataset.pdfRemove);renderPdfFiles();return;}
+  const filter=e.target.closest('[data-pdf-filter]');
+  if(filter){state.pdfFilter=filter.dataset.pdfFilter;$('[data-pdf-filter]').forEach(tab=>{const active=tab===filter;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});renderPdfQuestionList();return;}
+  const pdfExec=e.target.closest('[data-pdf-execution-id]');
+  if(pdfExec){ showPdfExecution(pdfExec.dataset.pdfExecutionId); return; }
+  const action=e.target.closest('[data-q-action]');
+  if(action){ const card=action.closest('[data-question-card]'); handlePdfQuestionAction(action.dataset.qAction,action.dataset.questionId,card); return; }
+});
+
+document.addEventListener('click',e=>{ const viewButton=e.target.closest('[data-view]'); if(viewButton){const view=viewButton.dataset.view; if(viewButton.dataset.branch){$('#branch').value=viewButton.dataset.branch;} showView(view); return;} const row=e.target.closest('[data-execution-id]'); if(row)showExecution(row.dataset.executionId); });
+
+(async function boot(){
+  try{ const me=await api.getMe(); state.user=me.user; setAuthVisible(true); $('#bootView').classList.add('hidden'); $('#userBadge').textContent=me.user.email; showView('dashboard'); await Promise.all([refreshHealth(),refreshExecutions()]); }
+  catch{ state.user=null; setAuthVisible(false); $('#bootView').classList.add('hidden'); }
 })();
