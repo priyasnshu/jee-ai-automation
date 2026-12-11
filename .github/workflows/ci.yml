@@ -26,6 +26,8 @@ jobs:
       - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Install Chromium for diagram preview and PDF compilation
+        run: npx playwright install --with-deps chromium
       - name: Lint
         run: node scripts/lint.mjs
       - name: Build

@@ -9,7 +9,7 @@ Private JEE question-paper automation control plane. Phase 3 extends the authent
 - Redis 7+
 - Poppler utilities: pdfinfo, pdftotext, pdftoppm
 - SQLite support for better-sqlite3
-- Optional: Gemini API key, OpenAI API key, and Playwright Chromium for visual rendering
+- Playwright Chromium for SVG preview rendering, HTML-to-PDF compilation and visual audit (install with npx playwright install chromium)\n- Gemini API key and an independent verifier key for live multimodal approval; credentials are configured through environment variables
 
 ## Setup
 
@@ -23,7 +23,7 @@ Run the worker separately:
 
     npm run worker
 
-Set real credentials in environment variables. Never commit .env or provider keys. Keep MOCK_EXTERNAL_SERVICES=true for deterministic local development. Real multimodal extraction requires GEMINI_API_KEY and a supported GEMINI_VISION_MODEL (or GEMINI_MODEL). The independent verifier prefers OpenAI when configured and can fall back to Gemini according to SECONDARY_VERIFIER_PROVIDER.
+Set real credentials in environment variables. Never commit .env or provider keys. Keep MOCK_EXTERNAL_SERVICES=true for deterministic local development. Real multimodal extraction requires GEMINI_API_KEY and a supported GEMINI_VISION_MODEL (or GEMINI_MODEL). The independent verifier prefers OpenAI when configured and can fall back to Gemini according to SECONDARY_VERIFIER_PROVIDER. Install the browser binary after npm install with npx playwright install chromium (CI installs it automatically).
 
 ## Phase 3 architecture
 

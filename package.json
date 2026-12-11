@@ -33,7 +33,8 @@
     "pino": "latest",
     "pino-http": "latest",
     "zod": "latest",
-    "pdfjs-dist": "6.4.299"
+    "pdfjs-dist": "6.4.299",
+    "playwright": "latest"
   },
   "devDependencies": {}
 }
