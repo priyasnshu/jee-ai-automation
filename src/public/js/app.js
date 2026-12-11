@@ -1,5 +1,24 @@
 import * as api from './api.js';
 
+/**
+ * Persist and apply the requested appearance mode.
+ * "system" removes the explicit override so the CSS media query follows OS settings.
+ */
+export function applyTheme(mode) {
+  const nextMode = ['system', 'light', 'dark'].includes(mode) ? mode : 'system';
+  try {
+    localStorage.setItem('jee_studio_theme', nextMode);
+  } catch {
+    // The current page can still change theme when storage is unavailable.
+  }
+  if (nextMode === 'system') {
+    delete document.documentElement.dataset.theme;
+  } else {
+    document.documentElement.dataset.theme = nextMode;
+  }
+  return nextMode;
+}
+
 const state = { user: null, authRequired: true, files: [], pdfFiles: [], executions: [], config: null, health: null, selectedExecution: null, stream: null, pdfExecution: null, pdfAudit: null, diagramReviews: {}, pdfFilter: 'all', pdfSearch: '', lightboxTrigger: null };
 const featureMeta = [
   { id:'pdf', title:'PDF Studio', icon:'▤', description:'PDF ingestion → multi-pass extraction → diagram review → final audit.', phase:'Phase 3', enabled:true, branch:'pdf_questions' }
