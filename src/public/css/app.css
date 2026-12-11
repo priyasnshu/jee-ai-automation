@@ -451,7 +451,7 @@ input:focus, textarea:focus, select:focus { border-color: #6598dc; box-shadow: 0
 .auth-card > p { margin: 0 0 22px; color: var(--muted); font-size: 10px; }
 .auth-card form { gap: 15px; }
 .auth-card .primary-button { width: 100%; margin-top: 4px; padding: 12px; }
-.password-field { position: relative; display: block; margin-top: 7px; }
+.password-field { position: relative; display: block; }
 .password-field input { width: 100%; padding-right: 46px; margin-top: 0; }
 .password-toggle {
   position: absolute; top: 50%; right: 7px; display: grid; width: 32px; height: 32px; place-items: center;
@@ -507,7 +507,8 @@ input:focus, textarea:focus, select:focus { border-color: #6598dc; box-shadow: 0
   .user-badge { max-width: 95px; }
   .view { padding: 19px 12px 35px; }
   .welcome-row h2 { font-size: 21px; }
-  .status-grid, .metric-grid, .branch-grid { grid-template-columns: 1fr 1fr; }
+  .status-grid, .metric-grid { grid-template-columns: 1fr 1fr; }
+  .branch-grid { grid-template-columns: 1fr; }
   .form-grid, .option-grid { grid-template-columns: 1fr; }
   .panel { padding: 15px; }
   .hero-panel h2 { font-size: 17px; }
