@@ -65,7 +65,17 @@ export function createApp() {
   });
 
   const publicDir = path.resolve(process.cwd(), 'src/public');
-  app.use(express.static(publicDir, { index: 'index.html', maxAge: env.NODE_ENV === 'production' ? '1h' : 0 }));
+  app.use(express.static(publicDir, {
+    index: 'index.html',
+    maxAge: env.NODE_ENV === 'production' ? '1h' : 0,
+    setHeaders(res, filePath) {
+      // HTML is the deployment entry point; always revalidate it so browsers
+      // don't keep serving a previous release's shell after a deploy.
+      if (filePath === path.join(publicDir, 'index.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    }
+  }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
