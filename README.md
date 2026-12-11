@@ -9,7 +9,8 @@ Private JEE question-paper automation control plane. Phase 3 extends the authent
 - Redis 7+
 - Poppler utilities: pdfinfo, pdftotext, pdftoppm
 - SQLite support for better-sqlite3
-- Playwright Chromium for SVG preview rendering, HTML-to-PDF compilation and visual audit (install with npx playwright install chromium)\n- Gemini API key and an independent verifier key for live multimodal approval; credentials are configured through environment variables
+- Playwright Chromium for SVG preview rendering, HTML-to-PDF compilation and visual audit (install with npx playwright install chromium)
+- Gemini API key and an independent verifier key for live multimodal approval; credentials are configured through environment variables
 
 ## Deploy on Render
 
