@@ -1,0 +1,85 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { env } from '../../config/env.js';
+import { getDb } from '../../database/index.js';
+import { internalId } from '../../utils/ids.js';
+import { safeJsonParse, json } from '../../utils/json.js';
+import { isPdfFile } from '../../utils/files.js';
+import { buildPrintableHtml, buildPureNodePdf } from './pdf.pure.js';
+import { sanitizeSvg } from '../image/diagram.router.js';
+import { logger } from '../logger.js';
+
+async function renderHtmlToPdf(htmlPath, pdfPath) {
+  let browser;
+  try {
+    let chromium;
+    try { ({ chromium } = await import('playwright')); }
+    catch { ({ chromium } = await import('playwright-core')); }
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 1800 } });
+    await page.goto(`file://${path.resolve(htmlPath)}`, { waitUntil: 'load', timeout: 30000 });
+    await page.pdf({ path: pdfPath, format: 'A4', printBackground: true, preferCSSPageSize: true, margin: { top: '18mm', right: '18mm', bottom: '18mm', left: '18mm' } });
+    return 'playwright';
+  } finally { await browser?.close().catch(() => {}); }
+}
+
+export async function compileUnifiedPdf({ executionId, includeAnswerKey = true } = {}) {
+  if (!executionId) throw new TypeError('executionId is required.');
+  if (!env.ENABLE_PDF_COMPILATION) throw new Error('PDF compilation is disabled by configuration.');
+  const db = getDb();
+  const execution = db.prepare('SELECT id FROM executions WHERE id=?').get(executionId);
+  if (!execution) throw new Error('EXECUTION_NOT_FOUND');
+  const questions = db.prepare(`SELECT * FROM questions WHERE execution_id=? AND status<>'rejected' ORDER BY COALESCE(source_page_start,source_page,2147483647), rowid`).all(executionId);
+  const diagramRows = db.prepare(`SELECT * FROM diagrams WHERE execution_id=? ORDER BY created_at,rowid`).all(executionId);
+  const threshold = env.DIAGRAM_APPROVAL_THRESHOLD;
+  const questionIds = new Set(questions.map(question => question.id));
+  const eligibleRows = diagramRows.filter(diagram => diagram.question_id && questionIds.has(diagram.question_id));
+  const approvedByQuestion = new Map();
+  for (const diagram of eligibleRows) {
+    if (diagram.approval_status === 'approved' && Number(diagram.approval_score) >= threshold && diagram.svg_path && !approvedByQuestion.has(diagram.question_id)) approvedByQuestion.set(diagram.question_id, diagram);
+  }
+  const approved = [...approvedByQuestion.values()];
+  const unapprovedDiagramQuestionIds = [...new Set([
+    ...eligibleRows.map(d => d.question_id).filter(questionId => !approvedByQuestion.has(questionId)),
+    ...questions.filter(question => question.needs_diagram && !approvedByQuestion.has(question.id)).map(question => question.id)
+  ])];
+  const svgByDiagramId = {};
+  for (const diagram of approved) {
+    const source = await fs.readFile(path.resolve(diagram.svg_path), 'utf8');
+    svgByDiagramId[diagram.id] = sanitizeSvg(source);
+  }
+  const items = questions.map(q => {
+    const diagram = approvedByQuestion.get(q.id);
+    return { ...q, options: safeJsonParse(q.options_json, []), diagram_id: diagram?.id ?? null, diagram_svg_path: diagram?.svg_path ?? null };
+  });
+  const markers = questions.map(q => `QUESTION_MARKER:${q.id}`);
+  const manifest = {
+    executionId, expectedQuestionIds: questions.map(q => q.id), expectedQuestionMarkers: markers,
+    expectedApprovedDiagramIds: approved.map(d => d.id), unapprovedDiagramQuestionIds,
+    diagramApprovalThreshold: threshold, includeAnswerKey: Boolean(includeAnswerKey)
+  };
+  const id = internalId('pdf');
+  const outDir = path.resolve(process.cwd(), 'storage/generated');
+  await fs.mkdir(outDir, { recursive: true });
+  const htmlPath = path.join(outDir, `${id}.html`);
+  const pdfPath = path.join(outDir, `${id}.pdf`);
+  const html = buildPrintableHtml({ title: 'JEE Question Paper', subtitle: `Execution ${executionId}`, items, svgByDiagramId, includeAnswerKey });
+  await fs.writeFile(htmlPath, html, { encoding: 'utf8', mode: 0o600 });
+  let renderer = 'playwright';
+  try { await renderHtmlToPdf(htmlPath, pdfPath); }
+  catch (error) {
+    if (approved.length) throw new Error(`CHROMIUM_REQUIRED_FOR_APPROVED_DIAGRAMS: ${error.message}`);
+    renderer = 'pure-node';
+    logger.warn({ err: error, executionId }, 'Chromium PDF rendering unavailable; using pure-Node PDF fallback');
+    const pdfItems = items.map(item => ({ ...item, solution_text: item.solution_text }));
+    await fs.writeFile(pdfPath, buildPureNodePdf({ title: 'JEE Question Paper', subtitle: `Execution ${executionId}`, items: pdfItems, includeAnswerKey }), { mode: 0o600 });
+  }
+  if (!(await isPdfFile(pdfPath))) throw new Error('PDF_COMPILATION_OUTPUT_INVALID');
+  const bytes = await fs.readFile(pdfPath);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const info = { ...manifest, renderer, sha256, generatedAt: new Date().toISOString() };
+  db.prepare(`INSERT INTO compiled_pdfs (id,execution_id,file_path,html_path,sha256,page_count,question_count,diagram_count,manifest_json,qa_status)
+    VALUES (?,?,?,?,?,0,?,?,?,'pending')`).run(id, executionId, pdfPath, htmlPath, sha256, questions.length, approved.length, json(info));
+  return { id, executionId, pdfPath, htmlPath, sha256, renderer, questionCount: questions.length, diagramCount: approved.length, manifest: info };
+}
