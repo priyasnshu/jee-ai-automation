@@ -33,6 +33,8 @@ mkdir -p ./storage
 
 echo "Running database migrations..."
 npm run migrate
+echo "Seeding initial user..."
+npm run seed
 
 echo "Starting BullMQ worker..."
 node src/worker.js &
