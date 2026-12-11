@@ -39,31 +39,66 @@ function setAuthVisible(authenticated, authRequired = state.authRequired) {
   $('#logoutBtn').classList.toggle('hidden', !authenticated || !authRequired);
 }
 
-function closeMobileSidebar(){ $('#sidebar').classList.remove('open'); $('#sidebarBackdrop').classList.remove('visible'); }
-function openMobileSidebar(){ $('#sidebar').classList.add('open'); $('#sidebarBackdrop').classList.add('visible'); }
+function closeMobileSidebar(){ $('#sidebar').classList.remove('open'); $('#sidebarBackdrop').classList.remove('visible'); $('#mobileMenu').setAttribute('aria-expanded','false'); }
+function openMobileSidebar(){ $('#sidebar').classList.add('open'); $('#sidebarBackdrop').classList.add('visible'); $('#mobileMenu').setAttribute('aria-expanded','true'); }
 function closeExecutionDrawer(){ $('#executionDrawer').classList.add('hidden'); if(state.stream){state.stream.close();state.stream=null;} }
 function openDiagramLightbox(src,title,trigger){ state.lightboxTrigger=trigger||document.activeElement; $('#diagramLightboxImage').src=src; $('#diagramLightboxTitle').textContent=title||'Scientific diagram'; $('#diagramLightbox').classList.remove('hidden'); document.body.classList.add('modal-open'); $('#closeDiagramLightbox').focus(); }
 function closeDiagramLightbox(){ const modal=$('#diagramLightbox'); if(modal.classList.contains('hidden'))return; modal.classList.add('hidden'); $('#diagramLightboxImage').removeAttribute('src'); document.body.classList.remove('modal-open'); if(state.lightboxTrigger?.focus)state.lightboxTrigger.focus(); state.lightboxTrigger=null; }
 
-function showView(name) {
+const viewToHash = { dashboard:'#home', pdf:'#create', executions:'#runs', health:'#settings' };
+const hashToView = { '#home':'dashboard', '#create':'pdf', '#runs':'executions', '#settings':'health' };
+function syncThemeControls() {
+  let mode='system';
+  try { mode=localStorage.getItem('jee_studio_theme')||'system'; } catch {}
+  $$('[data-theme-mode]').forEach(button=>{
+    const active=button.dataset.themeMode===mode;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-pressed',String(active));
+  });
+}
+function routeFromHash() {
+  const hash=decodeURIComponent(location.hash||'').toLowerCase();
+  const runMatch=hash.match(/^#runs\/([^/]+)$/);
+  return { view:runMatch?'executions':hashToView[hash]||'dashboard', executionId:runMatch?runMatch[1]:null };
+}
+function showView(name, { updateHash=true, resetScroll=true, executionId=null } = {}) {
   if (!state.user) return;
-  $$('.view').forEach(v=>v.classList.add('hidden'));
-  const target = name === 'dashboard' ? $('#dashboardView') : name === 'new' ? $('#newView') : name === 'pdf' ? $('#pdfView') : name === 'executions' ? $('#executionsView') : name === 'health' ? $('#healthView') : $('#placeholderView');
+  const routeHash=viewToHash[name];
+  if(updateHash && routeHash && location.hash!==routeHash) location.hash=routeHash;
+  $$('.view').forEach(view=>view.classList.add('hidden'));
+  const targets={dashboard:$('#dashboardView'),new:$('#newView'),pdf:$('#pdfView'),executions:$('#executionsView'),health:$('#healthView')};
+  const target=targets[name]||$('#placeholderView');
   target.classList.remove('hidden');
-  const [title, subtitle] = viewTitles[name] || viewTitles.dashboard;
-  $('#pageTitle').textContent = title; $('#pageSubtitle').textContent = subtitle;
-  $$('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.view===name));
-  if (name === 'dashboard') renderDashboard();
-  if (name === 'executions') renderExecutions();
-  if (name === 'pdf') { renderPdfExecutions(); }
-  if (name === 'health') { renderStatus(); $('#healthSummary').textContent = `Last checked ${new Date().toLocaleTimeString()} · ${formatStatusLabel(state.health?.status)}`; }
-  if (name !== 'dashboard' && name !== 'new' && name !== 'pdf' && name !== 'executions' && name !== 'health') {
-    const meta = featureMeta.find(x=>x.id===name);
-    $('#placeholderTitle').textContent = meta?.title || viewTitles[name]?.[0] || 'Feature';
-    $('#placeholderText').textContent = `${meta?.phase || 'A future phase'} is required before this workspace can run. It is intentionally disabled rather than simulated.`;
+  const [title,subtitle]=viewTitles[name]||viewTitles.dashboard;
+  $('#pageTitle').textContent=({dashboard:'Home',pdf:'Create',executions:'Runs',health:'Settings'})[name]||title;
+  $('#pageSubtitle').textContent=subtitle;
+  const activeView=name==='new'?'pdf':name;
+  $$('[data-view]').forEach(button=>{
+    const active=button.dataset.view===activeView;
+    button.classList.toggle('active',active);
+    if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+  });
+  if(name==='dashboard')renderDashboard();
+  if(name==='executions')renderExecutions();
+  if(name==='pdf')renderPdfExecutions();
+  if(name==='health'){renderStatus();$('#healthSummary').textContent=`Last checked ${new Date().toLocaleTimeString()} · ${formatStatusLabel(state.health?.status)}`;}
+  if(!targets[name]){
+    const meta=featureMeta.find(item=>item.id===name);
+    $('#placeholderTitle').textContent=meta?.title||title||'Feature';
+    $('#placeholderText').textContent=`${meta?.phase||'A future phase'} is required before this workspace can run. It is intentionally disabled rather than simulated.`;
   }
   closeMobileSidebar();
+  $('#mobileMenu').setAttribute('aria-expanded','false');
+  $('#avatarMenu').classList.add('hidden');
+  $('#avatarBtn').setAttribute('aria-expanded','false');
   renderAiSetupCallouts();
+  if(resetScroll)window.scrollTo({top:0,behavior:'instant'});
+  if(executionId)showExecution(executionId,{updateHash:false});
+}
+function handleHashChange() {
+  if(!state.user)return;
+  const route=routeFromHash();
+  showView(route.view,{updateHash:false,resetScroll:true,executionId:route.executionId});
 }
 
 async function refreshHealth(){ try{ state.health=await api.health(); renderStatus(); renderAiSetupCallouts(); } catch(e){ state.health={status:'error',database:{ok:false},redis:{ok:false},gemini:{configured:false},telegram:{ok:false},google:{ok:false},worker:{ok:false}}; renderStatus(); renderAiSetupCallouts(); } }
@@ -255,7 +290,7 @@ async function handlePreview(){ const payload=collectPayload(); if(!payload.inst
 
 async function handleRun(event){ event.preventDefault(); const payload=collectPayload(); if(!payload.instruction){toast('Enter an instruction.','error');return;} try{const data=await api.runAutomation(payload); toast(`Execution queued: ${data.executionId}`,'success'); showExecution(data.executionId); refreshExecutions(); }catch(e){toast(e.message,'error');}}
 
-async function showExecution(id){ const drawer=$('#executionDrawer'); drawer.classList.remove('hidden'); $('#drawerTitle').textContent=id; $('#drawerStatus').textContent='Loading…'; $('#drawerSteps').innerHTML=''; $('#drawerLogs').textContent=''; try{ const data=await api.execution(id); renderDrawer(data); subscribeExecution(id); }catch(e){toast(e.message,'error');}}
+async function showExecution(id,{updateHash=true}={}){ if(updateHash){const nextHash=`#runs/${encodeURIComponent(id)}`;if(location.hash!==nextHash)location.hash=nextHash;} const drawer=$('#executionDrawer'); drawer.classList.remove('hidden'); $('#drawerTitle').textContent=id; $('#drawerStatus').textContent='Loading…'; $('#drawerSteps').innerHTML=''; $('#drawerLogs').textContent=''; try{ const data=await api.execution(id); renderDrawer(data); subscribeExecution(id); }catch(e){toast(e.message,'error');}}
 function renderDrawer(data){ state.selectedExecution=data; $('#drawerStatus').textContent=`${data.status} · ${data.branch||'routing pending'} · ${data.progress||0}%`; $('#drawerProgress').style.width=`${data.progress||0}%`; $('#drawerSteps').innerHTML=(data.steps||[]).map(s=>`<div class="step"><div class="state">${s.status==='completed'?'✓':s.status==='running'?'⏳':s.status==='failed'?'!':'○'}</div><div><div class="name">${escapeHtml(s.action)}</div><div class="meta">${s.service} · ${s.status}${s.error_message?` · ${escapeHtml(s.error_message)}`:''}</div></div><div class="meta">${s.duration_ms?`${s.duration_ms}ms`:''}</div></div>`).join(''); }
 function subscribeExecution(id){ if(state.stream)state.stream.close(); const es=new EventSource(`/api/automations/executions/${encodeURIComponent(id)}/events`,{withCredentials:true}); state.stream=es; es.onmessage=()=>refreshDrawer(id); es.addEventListener('execution.progress',()=>refreshDrawer(id)); es.addEventListener('execution.completed',()=>refreshDrawer(id)); es.addEventListener('execution.waiting_review',()=>refreshDrawer(id)); es.addEventListener('execution.failed',()=>refreshDrawer(id)); es.onerror=()=>{}; }
 async function refreshDrawer(id){ try{const data=await api.execution(id); renderDrawer(data); if(['completed','failed','cancelled'].includes(data.status)&&state.stream){state.stream.close();state.stream=null;} refreshExecutions(); }catch{} }
@@ -269,15 +304,26 @@ $('#togglePassword').addEventListener('click',()=>{
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.1 0 9.5 7 9.5 7a16 16 0 0 1-3.1 3.8M6.2 6.2C3.9 7.8 2.5 12 2.5 12s3.4 7 9.5 7c1.2 0 2.3-.3 3.3-.7"/></svg>'
     : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>';
 });
-$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();try{const data=await api.login({email:$('#loginEmail').value.trim(),password:$('#loginPassword').value,rememberMe:$('#rememberMe').checked});state.user=data.user;state.authRequired=data.authRequired!==false;setAuthVisible(true,state.authRequired);$('#userBadge').textContent=data.user.email;showView('dashboard');await Promise.all([refreshHealth(),refreshExecutions()]);}catch(err){toast(err.message,'error');}});
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();try{const data=await api.login({email:$('#loginEmail').value.trim(),password:$('#loginPassword').value,rememberMe:$('#rememberMe').checked});state.user=data.user;state.authRequired=data.authRequired!==false;setAuthVisible(true,state.authRequired);$('#userBadge').textContent=data.user.email;$('#userAvatarInitial').textContent=(data.user.email||'P').trim().charAt(0).toUpperCase();syncThemeControls();showView('dashboard');await Promise.all([refreshHealth(),refreshExecutions()]);}catch(err){toast(err.message,'error');}});
 $('#logoutBtn').addEventListener('click',async()=>{try{await api.logout();}finally{state.user=null;setAuthVisible(false);location.reload();}});
 $('#mobileMenu').addEventListener('click',()=>$('#sidebar').classList.contains('open')?closeMobileSidebar():openMobileSidebar());
+$('#avatarBtn').addEventListener('click',()=>{
+  const menu=$('#avatarMenu'),open=menu.classList.contains('hidden');
+  menu.classList.toggle('hidden',!open);
+  $('#avatarBtn').setAttribute('aria-expanded',String(open));
+});
+document.addEventListener('click',event=>{
+  if(!event.target.closest('.avatar-wrap')){$('#avatarMenu').classList.add('hidden');$('#avatarBtn').setAttribute('aria-expanded','false');}
+  const themeButton=event.target.closest('[data-theme-mode]');
+  if(themeButton){applyTheme(themeButton.dataset.themeMode);syncThemeControls();}
+});
+window.addEventListener('hashchange',handleHashChange);
 $('#sidebarBackdrop').addEventListener('click',closeMobileSidebar);
 $('#closeDrawer').addEventListener('click',closeExecutionDrawer);
 $('#executionDrawer').addEventListener('click',e=>{if(e.target===$('#executionDrawer'))closeExecutionDrawer();});
 $('#closeDiagramLightbox').addEventListener('click',closeDiagramLightbox);
 $('#diagramLightbox').addEventListener('click',e=>{if(e.target===$('#diagramLightbox'))closeDiagramLightbox();});
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#diagramLightbox').classList.contains('hidden')){closeDiagramLightbox();return;}if(!$('#executionDrawer').classList.contains('hidden')){closeExecutionDrawer();return;}if($('#sidebar').classList.contains('open'))closeMobileSidebar();});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#avatarMenu').classList.contains('hidden')){$('#avatarMenu').classList.add('hidden');$('#avatarBtn').setAttribute('aria-expanded','false');$('#avatarBtn').focus();return;}if(!$('#diagramLightbox').classList.contains('hidden')){closeDiagramLightbox();return;}if(!$('#executionDrawer').classList.contains('hidden')){closeExecutionDrawer();return;}if($('#sidebar').classList.contains('open'))closeMobileSidebar();});
 $('#uploadDrop').addEventListener('click',()=>$('#filesInput').click());
 $('#filesInput').addEventListener('change',e=>handleFiles(e.target.files));
 $('#previewRoute').addEventListener('click',handlePreview);
@@ -336,7 +382,11 @@ document.addEventListener('click',e=>{ const viewButton=e.target.closest('[data-
   setAuthVisible(true, state.authRequired);
   $('#bootView').classList.add('hidden');
   $('#userBadge').textContent = me.user.email;
-  showView('dashboard');
+  $('#userAvatarInitial').textContent = (me.user.email||'P').trim().charAt(0).toUpperCase();
+  syncThemeControls();
+  const initialRoute=location.hash?routeFromHash():{view:'dashboard',executionId:null};
+  showView(initialRoute.view,{updateHash:false,resetScroll:false,executionId:initialRoute.executionId});
+  if(!location.hash)history.replaceState(null,'','#home');
 
   try {
     await Promise.all([refreshHealth(), refreshExecutions()]);
