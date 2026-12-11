@@ -60,29 +60,47 @@
       <a class="brand brand-link" href="#" aria-label="JEE Studio home"><div class="brand-mark">J</div><div><strong>JEE STUDIO</strong><span>Automation workspace</span></div></a>
       <div class="nav-label">WORKSPACE</div>
       <nav class="primary-nav" aria-label="Primary navigation">
-        <button class="nav-item active" data-view="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/></svg>Dashboard</button>
-        <button class="nav-item" data-view="pdf"><svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5Z"/><path d="M14 3.5V8h4M9 13h6M9 16.5h6"/></svg>PDF Studio<span class="nav-live">LIVE</span></button>
-        <button class="nav-item" data-view="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New Automation</button>
-        <button class="nav-item" data-view="executions"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1"/><circle cx="14" cy="12" r="1"/><circle cx="10" cy="19" r="1"/></svg>Executions</button>
-        <button class="nav-item" data-view="health"><svg viewBox="0 0 24 24"><path d="M3 12h4l2.2-6 4.2 12 2.2-6H21"/></svg>System Health</button>
+        <button class="nav-item active" type="button" data-view="dashboard" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/></svg><span>Home</span></button>
+        <button class="nav-item" type="button" data-view="pdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5Z"/><path d="M14 3.5V8h4M9 13h6M9 16.5h6"/></svg><span>Create</span></button>
+        <button class="nav-item" type="button" data-view="executions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1"/><circle cx="14" cy="12" r="1"/><circle cx="10" cy="19" r="1"/></svg><span>Runs</span></button>
+        <button class="nav-item" type="button" data-view="health"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.5h.01"/></svg><span>Settings</span></button>
       </nav>
-      <div class="nav-label coming-label">COMING SOON</div>
-      <div class="coming-list">
-        <button class="nav-item disabled-nav" disabled><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg>JEE News<span class="soon-tag">PHASE 7</span></button>
-        <button class="nav-item disabled-nav" disabled><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg>Polls<span class="soon-tag">PHASE 4</span></button>
-        <button class="nav-item disabled-nav" disabled><svg viewBox="0 0 24 24"><path d="m12 3 2.3 5.7L20 11l-5.7 2.3L12 19l-2.3-5.7L4 11l5.7-2.3L12 3Z"/></svg>Formula Sheets<span class="soon-tag">PHASE 5</span></button>
-        <button class="nav-item disabled-nav" disabled><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>Notes<span class="soon-tag">PHASE 6</span></button>
+      <div class="sidebar-footer">
+        <div class="phase-chip"><span></span> PHASE 3 ACTIVE</div>
+        <div class="theme-control" role="group" aria-label="Appearance">
+          <span class="theme-label">Appearance</span>
+          <div class="theme-options">
+            <button type="button" data-theme-mode="system" aria-pressed="true">System</button>
+            <button type="button" data-theme-mode="light" aria-pressed="false">Light</button>
+            <button type="button" data-theme-mode="dark" aria-pressed="false">Dark</button>
+          </div>
+        </div>
+        <small>JEE Studio · Private environment</small>
       </div>
-      <div class="sidebar-footer"><div class="phase-chip"><span></span> PHASE 3 ACTIVE</div><small>JEE Studio · Private environment</small></div>
     </aside>
 
     <main class="main">
       <header class="topbar">
-        <button id="mobileMenu" class="icon-button" aria-label="Open navigation"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-        <div class="page-heading"><div class="eyebrow">JEE STUDIO / WORKSPACE</div><h1 id="pageTitle">Dashboard</h1><p id="pageSubtitle">Your Phase 3 control room for verified JEE workflows.</p></div>
-        <div class="topbar-actions"><span class="secure-indicator"><i></i> Secure session</span><span id="userBadge" class="user-badge">—</span><button id="logoutBtn" class="ghost-button hidden" type="button">Log out</button></div>
-      </header>
-      <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
+        <button id="mobileMenu" class="icon-button" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <a class="mobile-brand-mark" href="#home" aria-label="JEE Studio home">J</a>
+        <div class="page-heading"><div class="eyebrow">JEE STUDIO / WORKSPACE</div><h1 id="pageTitle">Home</h1><p id="pageSubtitle">Your Phase 3 control room for verified JEE workflows.</p></div>
+        <div class="topbar-actions">
+          <span class="secure-indicator"><i></i> Secure session</span>
+          <button class="primary-button header-primary" type="button" data-view="pdf">＋ Create</button>
+          <div class="avatar-wrap">
+            <button id="avatarBtn" class="avatar-button" type="button" aria-label="Open account menu" aria-haspopup="true" aria-expanded="false"><span id="userAvatarInitial">P</span></button>
+            <div id="avatarMenu" class="avatar-menu hidden" role="menu" aria-label="Account menu">
+              <div class="avatar-account"><span class="avatar-account-label">SIGNED IN</span><strong id="userBadge">—</strong></div>
+              <div class="avatar-theme"><span class="theme-label">Appearance</span><div class="theme-options" role="group" aria-label="Appearance">
+                <button type="button" data-theme-mode="system" aria-pressed="true">System</button>
+                <button type="button" data-theme-mode="light" aria-pressed="false">Light</button>
+                <button type="button" data-theme-mode="dark" aria-pressed="false">Dark</button>
+              </div></div>
+              <button id="logoutBtn" class="menu-logout hidden" type="button" role="menuitem">Log out</button>
+            </div>
+          </div>
+        </div>
+      </header>      <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
 
       <section id="dashboardView" class="view hidden">
         <div class="welcome-row"><div><div class="eyebrow">OVERVIEW</div><h2>Workspace overview</h2><p>Monitor your pipelines, infrastructure, and recent activity.</p></div><button class="primary-button" data-view="new"><span>＋</span> New automation</button></div>
@@ -159,6 +177,12 @@
       <section id="healthView" class="view hidden"><div class="welcome-row"><div><div class="eyebrow">INFRASTRUCTURE</div><h2>System health</h2><p>Live checks for the services powering your JEE Studio workspace.</p></div><button id="refreshHealthBtn" class="ghost-button">↻ Refresh checks</button></div><div id="healthGrid" class="status-grid health-grid"></div><div class="panel health-note"><div class="eyebrow">ENVIRONMENT</div><h3>Phase 3 service status</h3><p class="muted">Health checks report current connectivity and worker readiness. Provider secrets remain server-side and are never rendered into this page.</p><div id="healthSummary" class="health-summary">Waiting for health checks…</div></div></section>
       <section id="placeholderView" class="view hidden"><div class="panel empty-panel"><div class="eyebrow">COMING SOON</div><h2 id="placeholderTitle">Feature</h2><p id="placeholderText">This workspace is planned for a future phase.</p></div></section>
     </main>
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <button class="bottom-nav-item active" type="button" data-view="dashboard" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/></svg><span>Home</span></button>
+      <button class="bottom-nav-item" type="button" data-view="pdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5Z"/><path d="M14 3.5V8h4M9 13h6M9 16.5h6"/></svg><span>Create</span></button>
+      <button class="bottom-nav-item" type="button" data-view="executions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1"/><circle cx="14" cy="12" r="1"/><circle cx="10" cy="19" r="1"/></svg><span>Runs</span></button>
+      <button class="bottom-nav-item" type="button" data-view="health"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.5h.01"/></svg><span>Settings</span></button>
+    </nav>
   </div>
 
   <div id="diagramLightbox" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Diagram preview">
