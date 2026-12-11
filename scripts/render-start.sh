@@ -29,6 +29,8 @@ trap shutdown EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+mkdir -p ./storage
+
 echo "Running database migrations..."
 npm run migrate
 
