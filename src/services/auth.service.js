@@ -5,6 +5,25 @@ import { hmac, safeEqualHex } from '../utils/crypto.js';
 import { internalId, randomToken } from '../utils/ids.js';
 import { isoAfterMs, msFromHours } from '../utils/time.js';
 
+export function getOrCreateDefaultUser() {
+  const db = getDb();
+  const email = env.ADMIN_EMAIL.trim().toLowerCase();
+  const findUser = () => db.prepare('SELECT id, email, display_name, created_at FROM users WHERE lower(email) = ?').get(email);
+  const existing = findUser();
+  if (existing) return existing;
+
+  // In direct-dashboard mode the account has no usable public password.
+  // Generate a unique, unrecoverable credential and store only its bcrypt hash.
+  const passwordHash = bcrypt.hashSync(randomToken(48), 12);
+  return db.transaction(() => {
+    const raced = findUser();
+    if (raced) return raced;
+    db.prepare('INSERT INTO users (id, email, password_hash, display_name) VALUES (?, ?, ?, ?)')
+      .run(internalId('user'), email, passwordHash, 'JEE Studio Workspace');
+    return findUser();
+  })();
+}
+
 export async function authenticateUser(email, password) {
   const user = getDb().prepare('SELECT * FROM users WHERE lower(email) = lower(?)').get(email);
   if (!user) return null;
