@@ -36,6 +36,7 @@
   </section>
 
   <div id="app" class="app-shell hidden">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
     <aside class="sidebar" id="sidebar">
       <a class="brand brand-link" href="#" aria-label="JEE Studio home"><div class="brand-mark">J</div><div><strong>JEE STUDIO</strong><span>Automation workspace</span></div></a>
       <div class="nav-label">WORKSPACE</div>
@@ -67,6 +68,10 @@
       <section id="dashboardView" class="view hidden">
         <div class="welcome-row"><div><div class="eyebrow">OVERVIEW</div><h2>Workspace overview</h2><p>Monitor your pipelines, infrastructure, and recent activity.</p></div><button class="primary-button" data-view="new"><span>＋</span> New automation</button></div>
         <div class="status-grid" id="statusGrid"></div><div class="metric-grid" id="metrics"></div>
+        <aside class="ai-setup-callout hidden" data-ai-setup-callout role="note">
+          <div class="callout-icon" aria-hidden="true">✦</div>
+          <div><strong>Connect your AI providers for live extraction</strong><p>Add <code>GEMINI_API_KEY</code> and <code>OPENAI_API_KEY</code> in the Render Environment settings, then redeploy. Live extraction and independent vision verification depend on provider configuration.</p></div>
+        </aside>
         <div class="section-heading"><div><div class="eyebrow">ACTIVE WORKSPACE</div><h2>Phase 3 workflows</h2><p>Production surfaces available in this release.</p></div></div>
         <div class="branch-grid" id="branchGrid"></div>
         <div class="section-heading compact"><div><div class="eyebrow">LATEST RUNS</div><h2>Recent activity</h2><p>Your latest automation executions.</p></div><button class="ghost-button" data-view="executions">View all executions →</button></div>
@@ -93,6 +98,10 @@
 
       <section id="pdfView" class="view hidden">
         <div class="welcome-row"><div><div class="eyebrow">PHASE 3 / DOCUMENT INTELLIGENCE</div><h2>PDF Studio</h2><p>Extract, independently verify, reconcile, audit, and prepare release-ready JEE question sets.</p></div><button class="primary-button" id="pdfRunNew">＋ New PDF run</button></div>
+        <aside class="ai-setup-callout hidden" data-ai-setup-callout role="note">
+          <div class="callout-icon" aria-hidden="true">✦</div>
+          <div><strong>Connect your AI providers for live extraction</strong><p>Add <code>GEMINI_API_KEY</code> and <code>OPENAI_API_KEY</code> in the Render Environment settings, then redeploy. Live extraction and independent vision verification depend on provider configuration.</p></div>
+        </aside>
         <div class="new-grid pdf-workspace">
           <div class="panel hero-panel"><div class="eyebrow">SOURCE INGESTION</div><h2>Build a verified question set</h2><p>Upload up to 30 PDFs per batch. Each file is processed against the original pages with independent extraction and reconciliation passes.</p>
             <form id="pdfForm">
@@ -107,7 +116,7 @@
           <aside class="panel"><div class="eyebrow">PROCESSING HISTORY</div><h3>PDF executions</h3><p class="muted">Select a run to inspect extracted questions, diagram reviews, and final audit.</p><div id="pdfExecutionList" class="execution-list compact-list"></div></aside>
         </div>
         <section id="pdfPreviewPanel" class="pdf-results hidden">
-          <div class="results-header"><div><div class="eyebrow">EXECUTION REVIEW</div><h2 id="pdfPreviewTitle">PDF Preview</h2><p id="pdfPreviewSummary">—</p></div><div class="results-actions"><a id="compiledPdfBtn" class="primary-button hidden" href="#" target="_blank" rel="noopener">↓ Download compiled PDF</a><button id="pdfFinalizeBtn" class="ghost-button">Finalize</button></div></div>
+          <div class="results-header"><div><div class="eyebrow">EXECUTION REVIEW</div><h2 id="pdfPreviewTitle">PDF Preview</h2><p id="pdfPreviewSummary">—</p></div><div class="results-actions"><button id="pdfFinalizeBtn" class="ghost-button">Finalize</button></div></div>
           <div id="pdfAuditPanel" class="panel audit-panel"></div>
           <div class="question-toolbar"><div><h3>Extracted questions</h3><p class="muted">Search and filter the current execution.</p></div><input id="pdfQuestionSearch" type="search" placeholder="Search questions, source, or ID…" aria-label="Search extracted questions" /></div>
           <div class="filter-tabs" role="tablist" aria-label="Question status filters">
@@ -123,6 +132,12 @@
     </main>
   </div>
 
+  <div id="diagramLightbox" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Diagram preview">
+    <div class="modal-panel">
+      <div class="modal-header"><strong id="diagramLightboxTitle">Scientific diagram</strong><button id="closeDiagramLightbox" class="icon-button" type="button" aria-label="Close diagram preview">×</button></div>
+      <img id="diagramLightboxImage" class="modal-image" alt="Full-resolution scientific diagram" />
+    </div>
+  </div>
   <div id="executionDrawer" class="drawer hidden"><div class="drawer-panel"><div class="drawer-header"><div><div class="eyebrow">EXECUTION DETAIL</div><h2 id="drawerTitle">Execution</h2><p id="drawerStatus">—</p></div><button id="closeDrawer" class="icon-button" aria-label="Close execution details">×</button></div><div class="progress"><div id="drawerProgress"></div></div><div id="drawerSteps" class="steps"></div><div id="drawerLogs" class="logs"></div></div></div>
   <script type="module" src="/js/app.js"></script>
 </body>
