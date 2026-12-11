@@ -50,12 +50,16 @@ function showView(name) {
 async function refreshHealth(){ try{ state.health=await api.health(); renderStatus(); renderAiSetupCallouts(); } catch(e){ state.health={status:'error',database:{ok:false},redis:{ok:false},gemini:{configured:false},telegram:{ok:false},google:{ok:false},worker:{ok:false}}; renderStatus(); renderAiSetupCallouts(); } }
 async function refreshExecutions(){ try{ const data=await api.executions(); state.executions=data.executions; renderExecutions(); }catch(e){ console.error(e); } }
 
+function formatStatusLabel(value){
+  return String(value || 'unknown').replaceAll('_',' ').replace(/^./,char=>char.toUpperCase());
+}
+
 function renderStatus(){
   const h=state.health||{};
   const items=[
     ['Database',h.database],['Redis',h.redis],['Gemini',h.gemini],['Telegram',h.telegram],['Google',h.google],['Worker',h.worker]
   ];
-  const html=items.map(([name,s])=>`<div class="status-card"><h4>${escapeHtml(name)}</h4><div class="status"><span class="dot ${s?.ok?'ok':s?.configured?'ok':'warn'}"></span>${escapeHtml(s?.status|| (s?.configured?'configured':'unknown'))}</div></div>`).join('');
+  const html=items.map(([name,s])=>`<div class="status-card"><h4>${escapeHtml(name)}</h4><div class="status"><span class="dot ${s?.ok?'ok':s?.configured?'ok':'warn'}"></span>${escapeHtml(formatStatusLabel(s?.status || (s?.configured ? 'configured' : 'unknown')))}</div></div>`).join('');
   $('#statusGrid').innerHTML=html; $('#healthGrid').innerHTML=html;
 }
 
