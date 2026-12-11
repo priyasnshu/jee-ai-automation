@@ -8,3 +8,10 @@ Task:
 Find every distinct question candidate in the supplied source pages. Do not assume one page equals one question. A question may continue onto later pages. Preserve question numbering when visible. Preserve every option and important mathematical value exactly enough to retain meaning. Do not invent answers. Flag incomplete or ambiguous extraction in issues.
 
 Return JSON only matching the provided schema.
+For each candidate also preserve:
+- subquestions as ordered objects with label, question_text, answer, and solution_text; use an empty array when absent.
+- latex_text containing the source's mathematical/LaTeX notation when available; otherwise null.
+- solution_text only when a solution is actually present in the source; otherwise null.
+- subject as physics, chemistry, mathematics, or other.
+- question_type as mcq_single, mcq_multiple, numerical, integer, assertion_reason, subjective, match_following, comprehension, or unknown.
+Do not fabricate subquestions, answers, solutions, or subject-specific assumptions. Keep original symbols and uncertainty explicit.
