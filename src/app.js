@@ -35,7 +35,7 @@ export function createApp() {
 
   // Render probes this unauthenticated root-level endpoint.
   app.get('/health', health);
-  app.get('/api', (_req, res) => res.json({ name: 'JEE AI Automation Platform', phase: 2, status: 'pdf-questions' }));
+  app.get('/api', (_req, res) => res.json({ name: 'JEE AI Automation Studio', phase: 3, status: 'pdf-studio' }));
   app.use('/api', healthRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/files', filesRoutes);
