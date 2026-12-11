@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#090d13" />
-  <meta name="description" content="Private Phase 3 JEE Studio for verified question extraction and automation." />
-  <title>JEE Studio · Phase 3</title>
+  <meta name="description" content="A focused workspace for JEE question extraction and study tasks." />
+  <title>JEE Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet" />
@@ -33,7 +33,7 @@
 
   <section id="loginView" class="auth-view hidden" aria-labelledby="loginTitle">
     <div class="auth-card">
-      <div class="brand large"><div class="brand-mark">J</div><div><strong>JEE STUDIO</strong><span>Phase 3 workspace</span></div></div>
+      <div class="brand large"><div class="brand-mark">J</div><div><strong>JEE STUDIO</strong><span>Study workspace</span></div></div>
       <div class="auth-kicker">PRIVATE WORKSPACE</div>
       <h1 id="loginTitle">Welcome back.</h1>
       <p>Sign in to continue to your JEE automation studio.</p>
@@ -66,7 +66,7 @@
         <button class="nav-item" type="button" data-view="health"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.5h.01"/></svg><span>Settings</span></button>
       </nav>
       <div class="sidebar-footer">
-        <div class="phase-chip"><span></span> PHASE 3 ACTIVE</div>
+        <div class="phase-chip"><span></span> JEE Studio</div>
         <div class="theme-control" role="group" aria-label="Appearance">
           <span class="theme-label">Appearance</span>
           <div class="theme-options">
@@ -83,7 +83,7 @@
       <header class="topbar">
         <button id="mobileMenu" class="icon-button" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
         <a class="mobile-brand-mark" href="#home" aria-label="JEE Studio home">J</a>
-        <div class="page-heading"><div class="eyebrow">JEE STUDIO / WORKSPACE</div><h1 id="pageTitle">Home</h1><p id="pageSubtitle">Your Phase 3 control room for verified JEE workflows.</p></div>
+        <div class="page-heading"><div class="eyebrow">JEE STUDIO / WORKSPACE</div><h1 id="pageTitle">Home</h1><p id="pageSubtitle">Your workspace for JEE study workflows.</p></div>
         <div class="topbar-actions">
           <span class="secure-indicator"><i></i> Secure session</span>
           <button class="primary-button header-primary" type="button" data-view="pdf">＋ Create</button>
@@ -116,53 +116,117 @@
         <div id="statusGrid" class="status-grid home-status-compat hidden" aria-hidden="true"></div>
       </section>
 
-      <section id="newView" class="view hidden">
-        <div class="welcome-row"><div><div class="eyebrow">AUTOMATION BUILDER</div><h2>New automation</h2><p>Describe the task. The router selects the appropriate processing branch.</p></div></div>
-        <div class="new-grid">
-          <div class="panel hero-panel"><div class="eyebrow">CONFIGURATION</div><h2>Define your workflow</h2><p>Keep instructions specific. Uploaded source files remain private to your account.</p>
-            <form id="automationForm">
-              <label>Instruction<textarea id="instruction" rows="7" maxlength="12000" placeholder="Example: Extract the JEE questions from these Units and Measurements PDFs, verify the results, and prepare a review-ready set."></textarea></label>
-              <div class="form-grid"><label>Topic<input id="topic" maxlength="300" placeholder="Optional" /></label><label>Chapter<input id="chapter" maxlength="300" placeholder="Optional" /></label></div>
-              <div class="form-grid"><label>Branch<select id="branch"><option value="auto">Auto Detect</option><option value="pdf_questions">PDF Questions</option><option value="jee_news">JEE News</option><option value="polls">Polls</option><option value="formula_sheet">Formula Sheet</option><option value="notes">Notes</option></select></label><label>Requested count<input id="requestedCount" type="number" min="1" max="1000" placeholder="Optional" /></label></div>
-              <div class="check-row"><label class="check"><input id="publishTelegram" type="checkbox" /> Publish to Telegram</label><label class="check"><input id="createGoogleDoc" type="checkbox" /> Create Google Doc</label></div>
-              <div class="upload-drop" id="uploadDrop"><div class="upload-icon">↑</div><div><strong>Upload PDFs or images</strong><span>Multiple files supported. Files stay private on the server.</span></div><input id="filesInput" type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" hidden /></div>
-              <div id="fileList" class="file-list"></div>
-              <div class="button-row"><button type="button" id="previewRoute" class="ghost-button">Preview route</button><button type="submit" class="primary-button">Run automation →</button></div>
-            </form>
-          </div>
-          <aside class="panel route-panel"><div class="eyebrow">AI ROUTER</div><h3>Route decision</h3><div id="routeDecision" class="route-decision empty-route"><div class="route-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.8 14.4 9.6 21.2 12l-6.8 2.4L12 21.2l-2.4-6.8L2.8 12l6.8-2.4L12 2.8Z"/><circle cx="12" cy="12" r="2.1"/><path d="m16.8 7.2 3.1-3.1"/></svg></div><strong>Awaiting route preview</strong><p>Enter an instruction, then preview to see the selected branch and confidence.</p></div><div class="confidence-bar"><div id="confidenceFill" style="width:0%"></div></div><div id="routeMessage" class="muted">No route decision yet.</div><details class="raw-route"><summary>View raw router response</summary><pre id="routerPreview" class="code-preview">No route preview yet.</pre></details></aside>
+      <section id="pdfView" class="view hidden create-view">
+        <div class="welcome-row create-heading">
+          <div><div class="eyebrow">CREATE</div><h2>Build a JEE question set</h2><p>Start with your PDFs or describe a custom task.</p></div>
+          <button class="ghost-button" id="pdfRunNew" type="button">Focus instructions</button>
         </div>
-      </section>
+        <div id="createSetupBanner" class="create-setup-banner hidden" role="status"><span>AI extraction is not configured yet.</span><a href="#settings">Open Settings →</a></div>
+        <div class="create-tabs" role="tablist" aria-label="Create method">
+          <button class="create-tab active" type="button" data-create-tab="pdf" role="tab" aria-selected="true" aria-controls="createPdfPanel">From PDFs</button>
+          <button class="create-tab" type="button" data-create-tab="custom" role="tab" aria-selected="false" aria-controls="createCustomPanel">Custom task</button>
+        </div>
 
-      <section id="pdfView" class="view hidden">
-        <div class="welcome-row"><div><div class="eyebrow">PHASE 3 / DOCUMENT INTELLIGENCE</div><h2>PDF Studio</h2><p>Extract, independently verify, reconcile, audit, and prepare release-ready JEE question sets.</p></div><button class="primary-button" id="pdfRunNew">＋ New PDF run</button></div>
-        <div class="new-grid pdf-workspace">
-          <div class="panel hero-panel"><div class="eyebrow">SOURCE INGESTION</div><h2>Build a verified question set</h2><p>Upload up to 30 PDFs per batch. Each file is processed against the original pages with independent extraction and reconciliation passes.</p>
-            <form id="pdfForm">
-              <label>Processing instruction<textarea id="pdfInstruction" rows="4" maxlength="12000" placeholder="Extract all Physics questions, preserve page references, verify completeness, and flag uncertain content."></textarea></label>
-              <div class="form-grid"><label>Topic<input id="pdfTopic" maxlength="300" placeholder="e.g. Mechanics" /></label><label>Chapter<input id="pdfChapter" maxlength="300" placeholder="e.g. Units and Measurements" /></label></div>
-              <label>Requested question count<input id="pdfRequestedCount" type="number" min="1" max="1000" placeholder="Optional" /></label>
-              <div class="upload-drop pdf-drop" id="pdfUploadDrop" role="button" tabindex="0" aria-label="Choose PDF files"><div class="upload-icon">↑</div><div class="drop-copy"><strong>Drop PDFs here or browse files</strong><span>PDF only · Maximum 30 files per batch · Per-file limits apply</span></div><span id="pdfFileCounter" class="file-counter">0 / 30 PDFs</span><input id="pdfFilesInput" type="file" multiple accept="application/pdf,.pdf" hidden /></div>
-              <div id="pdfFileList" class="file-list"></div>
-              <div class="button-row"><button type="submit" class="primary-button">Start PDF processing →</button></div>
-            </form>
-          </div>
-          <aside class="panel"><div class="eyebrow">PROCESSING HISTORY</div><h3>PDF executions</h3><p class="muted">Select a run to inspect extracted questions, diagram reviews, and final audit.</p><div id="pdfExecutionList" class="execution-list compact-list"></div>
-            <div id="pdfPipelineSafeguards" class="pipeline-safeguards hidden" aria-label="PDF pipeline safeguards">
-              <div class="safeguards-heading"><span>PIPELINE SAFEGUARDS</span><span class="safeguards-live"><i></i> READY</span></div>
-              <div class="safeguard-items">
-                <span><strong>30</strong> PDFs max</span>
-                <span><strong>2×</strong> AI verification</span>
-                <span><strong>≥90%</strong> diagram gate</span>
-                <span><strong>5-layer</strong> audit</span>
+        <div id="createPdfPanel" class="create-panel" data-create-panel="pdf">
+          <form id="pdfForm" class="create-form" novalidate>
+            <section class="create-step" aria-labelledby="pdfUploadTitle">
+              <div class="step-heading"><span class="step-number">1</span><div><h3 id="pdfUploadTitle">Upload</h3><p>Add the source PDFs for your question set.</p></div></div>
+              <div class="upload-drop pdf-drop create-drop" id="pdfUploadDrop" role="button" tabindex="0" aria-label="Choose PDF files">
+                <span class="upload-icon" aria-hidden="true">↑</span>
+                <span class="drop-copy"><strong>Drop PDFs here or tap to browse</strong><span>Up to 30 PDFs · 50 MB max each</span></span>
+                <span id="pdfFileCounter" class="file-counter">0 / 30 PDFs</span>
+                <input id="pdfFilesInput" type="file" multiple accept="application/pdf,.pdf" hidden />
               </div>
-            </div>
-          </aside>
+              <div id="pdfFileList" class="file-list create-file-list"></div>
+              <p id="pdfUploadError" class="inline-validation" aria-live="polite">Add at least one PDF to continue.</p>
+            </section>
+
+            <section class="create-step" aria-labelledby="pdfInstructionsTitle">
+              <div class="step-heading"><span class="step-number">2</span><div><h3 id="pdfInstructionsTitle">Instructions</h3><p>Choose a subject, then narrow the topic and chapter.</p></div></div>
+              <div class="subject-chips" data-subject-group="pdf" role="group" aria-label="Choose a subject">
+                <button type="button" class="subject-chip physics" data-subject="Physics" aria-pressed="false">Physics</button>
+                <button type="button" class="subject-chip chemistry" data-subject="Chemistry" aria-pressed="false">Chemistry</button>
+                <button type="button" class="subject-chip maths" data-subject="Maths" aria-pressed="false">Maths</button>
+              </div>
+              <div class="form-grid">
+                <label>Topic<input id="pdfTopic" maxlength="300" list="pdfTopicSuggestions" placeholder="Search or enter a topic" autocomplete="off" /><datalist id="pdfTopicSuggestions"></datalist></label>
+                <label>Chapter<input id="pdfChapter" maxlength="300" list="pdfChapterSuggestions" placeholder="Search or enter a chapter" autocomplete="off" /><datalist id="pdfChapterSuggestions"></datalist></label>
+              </div>
+              <label>What should be extracted?<textarea id="pdfInstruction" rows="4" maxlength="12000" placeholder="Example: Extract every JEE Main question, preserve page references, and flag unclear text."></textarea></label>
+              <p id="pdfInstructionError" class="inline-validation" aria-live="polite">Add an instruction or choose a subject and chapter.</p>
+            </section>
+
+            <section class="create-step" aria-labelledby="pdfOptionsTitle">
+              <div class="step-heading"><span class="step-number">3</span><div><h3 id="pdfOptionsTitle">Options</h3><p>Set an optional question count and delivery preferences.</p></div></div>
+              <label class="count-field">Target question count <span class="optional-label">Optional</span><input id="pdfRequestedCount" type="number" min="1" max="1000" inputmode="numeric" placeholder="For example, 25" /></label>
+              <div class="toggle-list">
+                <label class="switch-row"><span class="switch-copy"><strong>Publish to Telegram</strong><small>Send verified questions to your linked channel.</small></span><input id="pdfPublishTelegram" class="switch-input" type="checkbox" /><span class="switch-control" aria-hidden="true"></span></label>
+                <label class="switch-row"><span class="switch-copy"><strong>Create Google Doc</strong><small>Save a formatted copy to Google Drive.</small></span><input id="pdfCreateGoogleDoc" class="switch-input" type="checkbox" /><span class="switch-control" aria-hidden="true"></span></label>
+              </div>
+              <p id="pdfOptionsError" class="inline-validation" aria-live="polite"></p>
+            </section>
+
+            <section class="create-step create-start-step" aria-labelledby="pdfStartTitle">
+              <div class="step-heading"><span class="step-number">4</span><div><h3 id="pdfStartTitle">Start</h3><p>Review your choices and begin extraction.</p></div></div>
+              <button id="pdfSubmitButton" type="submit" class="primary-button create-submit" disabled>Start extraction <span aria-hidden="true">→</span></button>
+              <p class="start-hint">Upload a PDF and add an instruction or chapter to continue.</p>
+            </section>
+          </form>
         </div>
+
+        <div id="createCustomPanel" class="create-panel hidden" data-create-panel="custom" aria-hidden="true">
+          <form id="automationForm" class="create-form" novalidate>
+            <section class="create-step" aria-labelledby="customUploadTitle">
+              <div class="step-heading"><span class="step-number">1</span><div><h3 id="customUploadTitle">Upload</h3><p>Add supporting files if your task needs them.</p></div></div>
+              <div class="upload-drop create-drop" id="uploadDrop" role="button" tabindex="0" aria-label="Choose supporting files">
+                <span class="upload-icon" aria-hidden="true">↑</span><span class="drop-copy"><strong>Drop files here or tap to browse</strong><span>PDFs or images · Up to 30 files · 50 MB max each</span></span>
+                <span id="fileCounter" class="file-counter">0 / 30 files</span><input id="filesInput" type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" hidden />
+              </div>
+              <div id="fileList" class="file-list create-file-list"></div>
+              <p class="step-note">Files are optional for a custom task.</p>
+            </section>
+
+            <section class="create-step" aria-labelledby="customInstructionsTitle">
+              <div class="step-heading"><span class="step-number">2</span><div><h3 id="customInstructionsTitle">Instructions</h3><p>Describe the result you want the automation to produce.</p></div></div>
+              <div class="subject-chips" data-subject-group="custom" role="group" aria-label="Choose a subject">
+                <button type="button" class="subject-chip physics" data-subject="Physics" aria-pressed="false">Physics</button>
+                <button type="button" class="subject-chip chemistry" data-subject="Chemistry" aria-pressed="false">Chemistry</button>
+                <button type="button" class="subject-chip maths" data-subject="Maths" aria-pressed="false">Maths</button>
+              </div>
+              <div class="form-grid">
+                <label>Topic<input id="topic" maxlength="300" list="topicSuggestions" placeholder="Search or enter a topic" autocomplete="off" /><datalist id="topicSuggestions"></datalist></label>
+                <label>Chapter<input id="chapter" maxlength="300" list="chapterSuggestions" placeholder="Search or enter a chapter" autocomplete="off" /><datalist id="chapterSuggestions"></datalist></label>
+              </div>
+              <label>Task instructions<textarea id="instruction" rows="5" maxlength="12000" placeholder="Example: Create 20 JEE Main practice questions from the selected chapter, with worked solutions."></textarea></label>
+              <p id="automationInstructionError" class="inline-validation" aria-live="polite">Enter instructions to continue.</p>
+            </section>
+
+            <section class="create-step" aria-labelledby="customOptionsTitle">
+              <div class="step-heading"><span class="step-number">3</span><div><h3 id="customOptionsTitle">Options</h3><p>Choose the processing route and delivery preferences.</p></div></div>
+              <div class="form-grid">
+                <label>Task type<select id="branch"><option value="auto">Auto Detect</option><option value="pdf_questions">PDF Questions</option><option value="jee_news">JEE News</option><option value="polls">Polls</option><option value="formula_sheet">Formula Sheet</option><option value="notes">Notes</option></select></label>
+                <label>Target question count <span class="optional-label">Optional</span><input id="requestedCount" type="number" min="1" max="1000" inputmode="numeric" placeholder="Optional" /></label>
+              </div>
+              <div class="toggle-list">
+                <label class="switch-row"><span class="switch-copy"><strong>Publish to Telegram</strong><small>Send verified questions to your linked channel.</small></span><input id="publishTelegram" class="switch-input" type="checkbox" /><span class="switch-control" aria-hidden="true"></span></label>
+                <label class="switch-row"><span class="switch-copy"><strong>Create Google Doc</strong><small>Save a formatted copy to Google Drive.</small></span><input id="createGoogleDoc" class="switch-input" type="checkbox" /><span class="switch-control" aria-hidden="true"></span></label>
+              </div>
+              <p id="automationOptionsError" class="inline-validation" aria-live="polite"></p>
+            </section>
+
+            <section class="create-step create-start-step" aria-labelledby="customStartTitle">
+              <div class="step-heading"><span class="step-number">4</span><div><h3 id="customStartTitle">Start</h3><p>Preview the route or start your custom task.</p></div></div>
+              <div class="button-row create-action-row"><button type="button" id="previewRoute" class="ghost-button">Preview route</button><button id="automationSubmitButton" type="submit" class="primary-button create-submit" disabled>Start task <span aria-hidden="true">→</span></button></div>
+              <p class="start-hint">Enter task instructions to continue.</p>
+              <div class="route-preview-inline"><div id="routeDecision" class="route-decision empty-route"><div class="route-symbol" aria-hidden="true">✦</div><strong>Route preview</strong><p>Preview the selected task route here.</p></div><div class="confidence-bar"><div id="confidenceFill" style="width:0%"></div></div><div id="routeMessage" class="muted">No route decision yet.</div><details class="raw-route"><summary>View route details</summary><pre id="routerPreview" class="code-preview">No route preview yet.</pre></details></div>
+            </section>
+          </form>
+        </div>
+
         <section id="pdfPreviewPanel" class="pdf-results hidden">
-          <div class="results-header"><div><div class="eyebrow">EXECUTION REVIEW</div><h2 id="pdfPreviewTitle">PDF Preview</h2><p id="pdfPreviewSummary">—</p></div><div class="results-actions"><button id="pdfFinalizeBtn" class="ghost-button">Finalize</button></div></div>
+          <div class="results-header"><div><div class="eyebrow">RUN REVIEW</div><h2 id="pdfPreviewTitle">PDF Preview</h2><p id="pdfPreviewSummary">—</p></div><div class="results-actions"><button id="pdfFinalizeBtn" class="ghost-button">Finalize</button></div></div>
           <div id="pdfAuditPanel" class="panel audit-panel"><a id="compiledPdfBtn" class="primary-button audit-download hidden" href="#" target="_blank" rel="noopener">↓ Download compiled PDF</a></div>
-          <div class="question-toolbar"><div><h3>Extracted questions</h3><p class="muted">Search and filter the current execution.</p></div><input id="pdfQuestionSearch" type="search" placeholder="Search questions, source, or ID…" aria-label="Search extracted questions" /></div>
+          <div class="question-toolbar"><div><h3>Extracted questions</h3><p class="muted">Search and filter this run.</p></div><input id="pdfQuestionSearch" type="search" placeholder="Search questions, source, or ID…" aria-label="Search extracted questions" /></div>
           <div class="filter-tabs" role="tablist" aria-label="Question status filters">
             <button class="filter-tab active" data-pdf-filter="all" role="tab" aria-selected="true">All</button><button class="filter-tab" data-pdf-filter="verified" role="tab" aria-selected="false">Verified</button><button class="filter-tab" data-pdf-filter="needs_review" role="tab" aria-selected="false">Needs Review</button><button class="filter-tab" data-pdf-filter="rejected" role="tab" aria-selected="false">Rejected</button><button class="filter-tab" data-pdf-filter="diagrams" role="tab" aria-selected="false">Diagrams</button>
           </div>
@@ -170,7 +234,7 @@
         </section>
       </section>
 
-      <section id="executionsView" class="view hidden"><div class="welcome-row"><div><div class="eyebrow">ACTIVITY LOG</div><h2>Executions</h2><p>Persistent automation history and live processing status.</p></div><button class="primary-button" data-view="new">＋ New automation</button></div><div id="allExecutions" class="execution-list"></div></section>
+      <section id="executionsView" class="view hidden"><div class="welcome-row"><div><div class="eyebrow">ACTIVITY LOG</div><h2>Executions</h2><p>Persistent automation history and live processing status.</p></div><button class="primary-button" data-view="pdf">＋ Create task</button></div><div id="allExecutions" class="execution-list"></div></section>
       <section id="healthView" class="view hidden"><div class="welcome-row"><div><div class="eyebrow">INFRASTRUCTURE</div><h2>System health</h2><p>Live checks for the services powering your JEE Studio workspace.</p></div><button id="refreshHealthBtn" class="ghost-button">↻ Refresh checks</button></div><div id="healthGrid" class="status-grid health-grid"></div><div id="settingsSetupCallout" class="ai-setup-callout hidden" data-ai-setup-callout role="note"><div class="callout-icon" aria-hidden="true">✦</div><div><strong>AI provider setup</strong><p>Configure the required provider credentials in your deployment environment, then redeploy to enable live extraction and independent verification.</p></div></div><div class="panel health-note"><div class="eyebrow">ENVIRONMENT</div><h3>Phase 3 service status</h3><p class="muted">Health checks report current connectivity and worker readiness. Provider secrets remain server-side and are never rendered into this page.</p><div id="healthSummary" class="health-summary">Waiting for health checks…</div></div></section>
       <section id="placeholderView" class="view hidden"><div class="panel empty-panel"><div class="eyebrow">COMING SOON</div><h2 id="placeholderTitle">Feature</h2><p id="placeholderText">This workspace is planned for a future phase.</p></div></section>
     </main>
