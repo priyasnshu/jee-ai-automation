@@ -6,7 +6,9 @@ import { normalizeQuestionText, normalizeForHash } from '../../utils/math.js';
 import { reconcileCandidateSets, uniqueCanonicalQuestions, heuristicQuestionAudit, detectDiagramTypeHeuristic } from './pure.logic.js';
 import { similarityScore } from '../../utils/similarity.js';
 import { env } from '../../config/env.js';
-import { geminiStructuredJson } from '../ai/gemini.service.js';
+import { geminiStructuredJson, geminiVisionStructuredJson } from '../ai/gemini.service.js';
+import { runSecondaryVerification } from '../ai/verifier.service.js';
+import { routeDiagramEngine } from '../image/diagram.router.js';
 import { ExtractionResponseSchema, QuestionCandidateSchema, ReconciliationResponseSchema, DuplicateAdjudicationSchema, QuestionAuditSchema, DiagramDetectionSchema } from './schemas.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -94,27 +96,27 @@ export async function extractPass(pages, passNumber, fileName) {
   if (env.MOCK_EXTERNAL_SERVICES) return mockExtractQuestions(pages).map(item => ({ ...item, issues: [...item.issues, `mock_pass_${passNumber}`] }));
   const prompt = await loadPrompt(passNumber === 1 ? 'pdf-extraction.txt' : 'question-review.txt');
   const responseSchema = {
-    type: 'object',
-    properties: {
-      questions: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            external_number: { type: ['string','null'] }, page_start: { type: 'integer' }, page_end: { type: 'integer' },
-            question_text: { type: 'string' }, options: { type: 'array', items: { type: 'string' } }, answer: { type: ['string','null'] },
-            needs_diagram_hint: { type: 'boolean' }, confidence: { type: 'number' }, issues: { type: 'array', items: { type: 'string' } }
-          },
-          required: ['external_number','page_start','page_end','question_text','options','answer','needs_diagram_hint','confidence','issues']
-        }
-      }
-    },
-    required: ['questions']
+    type: 'object', properties: { questions: { type: 'array', items: { type: 'object',
+      properties: {
+        external_number:{type:['string','null']},page_start:{type:'integer'},page_end:{type:'integer'},question_text:{type:'string'},
+        options:{type:'array',items:{type:'string'}},answer:{type:['string','null']},subquestions:{type:'array',items:{type:'object',properties:{label:{type:['string','null']},question_text:{type:'string'},answer:{type:['string','null']},solution_text:{type:['string','null']}},required:['question_text']}},
+        latex_text:{type:['string','null']},solution_text:{type:['string','null']},subject:{type:'string',enum:['physics','chemistry','mathematics','other']},
+        question_type:{type:'string',enum:['mcq_single','mcq_multiple','numerical','integer','assertion_reason','subjective','match_following','comprehension','unknown']},
+        needs_diagram_hint:{type:'boolean'},confidence:{type:'number'},issues:{type:'array',items:{type:'string'}}
+      }, required:['external_number','page_start','page_end','question_text','options','answer','needs_diagram_hint','confidence','issues'] } } }, required:['questions']
   };
-  const result = await geminiStructuredJson({
-    prompt: `${prompt}\n\nSOURCE FILE: ${fileName}\nPASS NUMBER: ${passNumber}\n\n${pagesAsSource(pages)}`,
-    responseSchema
-  });
+  const imageOnly = pages.length > 0 && pages.every(page => !String(page.text ?? '').trim() && page.imagePath);
+  const fullPrompt = `${prompt}\n\nSOURCE FILE: ${fileName}\nPASS NUMBER: ${passNumber}\n\n${imageOnly ? 'Read the supplied original page images, including dark chalkboard writing, diagrams, symbols and handwritten equations. Do not invent illegible content; mark uncertainty in issues.' : pagesAsSource(pages)}`;
+  let result;
+  if (imageOnly && passNumber === 1) {
+    result = await geminiVisionStructuredJson({ prompt: fullPrompt, imagePaths: pages.slice(0,8).map(page => page.imagePath), responseSchema });
+  } else if (passNumber === 2 && pages.every(page => page.imagePath)) {
+    const review = await runSecondaryVerification({ prompt: `${fullPrompt}\n\nIndependently extract and verify the questions from these page images. Return the same JSON schema. Explicitly flag uncertain symbols and missing content.`, imagePaths: pages.slice(0,8).map(page => page.imagePath), responseSchema });
+    if (!review?.result || review.status !== 'completed') throw new Error('INDEPENDENT_VISION_VERIFIER_UNAVAILABLE');
+    result = review.result;
+  } else {
+    result = await geminiStructuredJson({ prompt: fullPrompt, responseSchema });
+  }
   const parsed = ExtractionResponseSchema.safeParse(result);
   if (!parsed.success) throw new Error(`PASS_${passNumber}_SCHEMA_INVALID`);
   return parsed.data.questions.map(item => validCandidate(item, pages.at(-1)?.pageNumber ?? 1)).filter(Boolean);
@@ -128,7 +130,7 @@ export async function reconcileChunk(pages, pass1, pass2, fileName) {
     properties: {
       questions: { type: 'array', items: {
         type: 'object', properties: {
-          external_number:{type:['string','null']}, page_start:{type:'integer'}, page_end:{type:'integer'}, question_text:{type:'string'}, options:{type:'array',items:{type:'string'}}, answer:{type:['string','null']}, needs_diagram_hint:{type:'boolean'}, confidence:{type:'number'}, issues:{type:'array',items:{type:'string'}}
+          external_number:{type:['string','null']}, page_start:{type:'integer'}, page_end:{type:'integer'}, question_text:{type:'string'}, options:{type:'array',items:{type:'string'}}, answer:{type:['string','null']}, subquestions:{type:'array',items:{type:'object',properties:{label:{type:['string','null']},question_text:{type:'string'},answer:{type:['string','null']},solution_text:{type:['string','null']}},required:['question_text']}}, latex_text:{type:['string','null']}, solution_text:{type:['string','null']}, subject:{type:'string',enum:['physics','chemistry','mathematics','other']}, question_type:{type:'string',enum:['mcq_single','mcq_multiple','numerical','integer','assertion_reason','subjective','match_following','comprehension','unknown']}, needs_diagram_hint:{type:'boolean'}, confidence:{type:'number'}, issues:{type:'array',items:{type:'string'}}
         }, required:['external_number','page_start','page_end','question_text','options','answer','needs_diagram_hint','confidence','issues']
       }},
       decisions: { type: 'array', items: { type: 'object', properties: { action:{type:'string',enum:['kept','merged','added','rejected']},reason:{type:'string'},source_candidate_ids:{type:'array',items:{type:'string'}} }, required:['action','reason','source_candidate_ids'] } }
@@ -222,14 +224,14 @@ export async function runExtractionPasses({ executionId, file, pages }) {
 
 export async function persistCanonicalQuestions({ executionId, questions, topic, chapter, requestedCount = null }) {
   const db = getDb();
-  const insert = db.prepare(`INSERT INTO questions (id,execution_id,source_file_id,question_number,source_page,source_page_start,source_page_end,source_reference,chapter,topic,question_text,raw_text,options_json,answer,normalized_hash,confidence,needs_diagram,diagram_type,diagram_reason,required_labels_json,status,reconciliation_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const insert = db.prepare(`INSERT INTO questions (id,execution_id,source_file_id,question_number,source_page,source_page_start,source_page_end,source_reference,chapter,topic,question_text,raw_text,options_json,answer,normalized_hash,confidence,needs_diagram,diagram_type,diagram_reason,required_labels_json,subject,question_type,subquestions_json,solution_text,latex_text,status,reconciliation_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const persisted = [];
   const limit = Math.min(env.MAX_QUESTIONS, requestedCount ?? env.MAX_QUESTIONS);
   const canonical = uniqueCanonicalQuestions(questions).slice(0, limit);
   const tx = db.transaction(items => items.forEach((q,index) => {
     const id = internalId('question');
     const normalized = normalizeForHash(q.question_text);
-    insert.run(id,executionId,q.fileId,q.external_number,q.page_start,q.page_start,q.page_end,`${q.fileName ?? q.fileId} pages ${q.page_start}-${q.page_end}`,chapter || null,topic || null,q.question_text,q.question_text,json(q.options),q.answer,crypto.createHash('sha256').update(normalized).digest('hex'),q.confidence,q.needs_diagram_hint?1:0,null,null,null,'needs_review',json({batchKey:q.batchKey}));
+    insert.run(id,executionId,q.fileId,q.external_number,q.page_start,q.page_start,q.page_end,`${q.fileName ?? q.fileId} pages ${q.page_start}-${q.page_end}`,chapter || null,topic || null,q.question_text,q.question_text,json(q.options),q.answer,crypto.createHash('sha256').update(normalized).digest('hex'),q.confidence,q.needs_diagram_hint?1:0,null,null,null,q.subject ?? 'other',q.question_type ?? 'unknown',json(q.subquestions ?? []),q.solution_text ?? null,q.latex_text ?? null,'needs_review',json({batchKey:q.batchKey}));
     db.prepare(`INSERT INTO question_versions (id,question_id,version_number,question_text,options_json,answer,change_type,created_by) VALUES (?,?,?,?,?,?,?,?)`).run(internalId('qv'),id,1,q.question_text,json(q.options),q.answer,'extraction','system');
     persisted.push({ id, ...q, normalizedHash: normalized });
   }));
@@ -321,15 +323,20 @@ export async function qualityAudit(executionId) {
 export async function detectDiagrams(executionId) {
   const db=getDb();
   const questions=db.prepare('SELECT * FROM questions WHERE execution_id=? ORDER BY rowid ASC').all(executionId);
-  const chunkSize=20;
-  const results=[];
+  const chunkSize=20; const results=[];
   for(let i=0;i<questions.length;i+=chunkSize){
     const chunk=questions.slice(i,i+chunkSize);
     const detections=await detectDiagramChunk(chunk.map(q=>({question_text:q.question_text,options:safeJsonParse(q.options_json,[]),needs_diagram_hint:Boolean(q.needs_diagram)})));
     chunk.forEach((q,index)=>{
       const d=detections[index];
-      db.prepare('UPDATE questions SET needs_diagram=?, updated_at=CURRENT_TIMESTAMP WHERE id=?').run(d.needs_diagram?1:0,q.id);
-      results.push({questionId:q.id,...d});
+      const needsDiagram=Boolean(d.needs_diagram);
+      const diagramType=needsDiagram ? (d.diagram_type || detectDiagramTypeHeuristic(q.question_text) || 'other') : null;
+      const reason=needsDiagram ? String(d.reason || 'Diagram dependency detected.') : null;
+      const labels=needsDiagram && Array.isArray(d.required_labels) ? d.required_labels : [];
+      const engine=needsDiagram ? routeDiagramEngine({diagramType,questionText:q.question_text}) : null;
+      db.prepare('UPDATE questions SET needs_diagram=?,diagram_type=?,diagram_reason=?,required_labels_json=?,diagram_engine=?,updated_at=CURRENT_TIMESTAMP WHERE id=?')
+        .run(needsDiagram?1:0,diagramType,reason,json(labels),engine,q.id);
+      results.push({questionId:q.id,needs_diagram:needsDiagram,diagram_type:diagramType,reason,required_labels:labels,diagram_engine:engine});
     });
   }
   return results;

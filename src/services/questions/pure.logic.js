@@ -45,7 +45,9 @@ export function detectDiagramTypeHeuristic(text) {
     ['inclined_plane', /inclined|incline|slope|block.*plane/i], ['pulley', /pulley|string.*mass/i], ['circuit', /circuit|resistor|battery|current.*wire/i],
     ['ray_optics', /ray.*optics|refract|refraction/i], ['lens', /lens|convex lens|concave lens/i], ['mirror', /mirror|reflect/i], ['geometry', /triangle|circle|angle|geometry/i],
     ['vector', /vector|components|resultant/i], ['projectile', /projectile|range|trajectory/i], ['graph', /graph|plot|curve/i], ['coordinate_system', /coordinate|x-axis|y-axis/i],
-    ['electric_field', /electric field|field lines|charge/i], ['thermodynamics', /thermodynamic|piston|gas.*container/i]
+    ['electric_field', /electric field|field lines|charge/i], ['thermodynamics', /thermodynamic|piston|gas.*container/i],
+    ['molecule', /molecule|molecular|benzene|alkane|alkene|organic structure/i], ['chemical_reaction', /chemical reaction|reactant|reagent|oxidation|reduction|combustion/i],
+    ['spring', /spring|elastic constant/i], ['pendulum', /pendulum/i], ['wave', /wave|wavelength|frequency/i], ['free_body_diagram', /free body|fbd|normal reaction|tension forces/i]
   ];
   return patterns.find(([, regex]) => regex.test(text))?.[0] ?? 'other';
 }

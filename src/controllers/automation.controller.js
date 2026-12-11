@@ -200,3 +200,34 @@ export async function regenerateQuestionEndpoint(req,res){
   const job = await queues.pdfProcessing.add('regenerate-question', { questionId:req.params.id, userId:req.auth.user_id }, { jobId:internalId('regen') });
   return res.status(202).json({ok:true,jobId:String(job.id),status:'queued'});
 }
+
+export async function compiledPdfDownload(req,res) {
+  const executionRow=getExecution(req.params.id,req.auth.user_id);
+  if(!executionRow || executionRow.branch!=='pdf_questions') return res.status(404).json({error:'not_found',message:'PDF execution not found.'});
+  const row=getDb().prepare('SELECT * FROM compiled_pdfs WHERE execution_id=? ORDER BY created_at DESC LIMIT 1').get(req.params.id);
+  if(!row) return res.status(404).json({error:'not_found',message:'No compiled PDF is available for this execution.'});
+  try { await (await import('node:fs/promises')).access(row.file_path); }
+  catch { return res.status(404).json({error:'missing_file',message:'Compiled PDF file is unavailable.'}); }
+  res.setHeader('Content-Type','application/pdf');
+  res.setHeader('Content-Disposition',`inline; filename="execution-${req.params.id}.pdf"`);
+  return res.sendFile(row.file_path);
+}
+
+export function pdfAuditDetails(req,res) {
+  const executionRow=getExecution(req.params.id,req.auth.user_id);
+  if(!executionRow || executionRow.branch!=='pdf_questions') return res.status(404).json({error:'not_found',message:'PDF execution not found.'});
+  const db=getDb();
+  const compiled=db.prepare('SELECT id,sha256,page_count,question_count,diagram_count,qa_status,created_at FROM compiled_pdfs WHERE execution_id=? ORDER BY created_at DESC LIMIT 1').get(req.params.id);
+  if(!compiled) return res.status(404).json({error:'not_found',message:'No compiled PDF audit exists.'});
+  const audit=db.prepare('SELECT id,structural_ok,content_reconciled,visual_ok,diagrams_ok,completion_gate_passed,overall_score,issues_json,report_json,status,created_at FROM pdf_audits WHERE compiled_pdf_id=? ORDER BY created_at DESC LIMIT 1').get(compiled.id);
+  if(!audit) return res.status(404).json({error:'not_found',message:'PDF audit has not run yet.'});
+  res.json({compiledPdf:compiled,audit:{...audit,issues:safeJson(audit.issues_json,[]),report:safeJson(audit.report_json,{})}});
+}
+
+export function diagramReviews(req,res) {
+  const row=getDb().prepare(`SELECT d.id,d.question_id,d.execution_id FROM diagrams d JOIN executions e ON e.id=d.execution_id WHERE d.id=? AND e.user_id=?`).get(req.params.id,req.auth.user_id);
+  if(!row) return res.status(404).json({error:'not_found',message:'Diagram not found.'});
+  const reviews=getDb().prepare('SELECT id,attempt_number,reviewer_provider,reviewer_model,score,rubric_json,hard_check_failures_json,critique,decision,created_at FROM diagram_reviews WHERE diagram_id=? ORDER BY attempt_number ASC').all(req.params.id)
+    .map(review=>({...review,rubric:safeJson(review.rubric_json,{}),hardFailures:safeJson(review.hard_check_failures_json,[])}));
+  res.json({diagramId:row.id,questionId:row.question_id,reviews});
+}

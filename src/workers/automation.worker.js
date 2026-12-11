@@ -55,7 +55,7 @@ const pdfWorker = new Worker(QUEUE_NAMES.pdfProcessing, async job => {
     }
     throw error;
   }
-}, { connection: redis, concurrency: 1 });
+}, { connection: redis, concurrency: env.PDF_WORKER_CONCURRENCY });
 
 automationWorker.on('error', err => logger.error({ err }, 'Automation worker error'));
 pdfWorker.on('error', err => logger.error({ err }, 'PDF worker error'));

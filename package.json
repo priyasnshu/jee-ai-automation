@@ -1,6 +1,6 @@
 {
   "name": "jee-ai-automation-platform",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Private JEE education AI automation dashboard — Phase 2 PDF Questions",
   "type": "module",

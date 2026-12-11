@@ -4,7 +4,7 @@ import { env } from '../../config/env.js';
 import { getDb } from '../../database/index.js';
 import { internalId } from '../../utils/ids.js';
 import { json } from '../../utils/json.js';
-import { scoreDiagramRubric } from './diagram.score.js';
+import { scoreDiagramRubric, DIAGRAM_SCORE_WEIGHTS } from './diagram.score.js';
 import { logger } from '../logger.js';
 import { runSecondaryVerification, secondaryVerifierStatus } from '../ai/verifier.service.js';
 import { routeDiagramEngine, buildDeterministicScientificDiagram, sanitizeSvg } from './diagram.router.js';
@@ -34,7 +34,10 @@ async function svgToPng(svg, outputPath) {
 
 function parseRubric(result) {
   const source = result?.dimension_scores ?? result?.rubric ?? {};
-  return Object.fromEntries(Object.keys(APPROVAL_WEIGHTS).map(key => [key, clampScore(source[key])]));
+  return Object.fromEntries(Object.keys(DIAGRAM_SCORE_WEIGHTS).map(key => {
+    const value = Number(source[key]);
+    return [key, Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0];
+  }));
 }
 function hardFailuresFrom(result) {
   const list = result?.hard_check_failures ?? result?.hardFailures ?? [];

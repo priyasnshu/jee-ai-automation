@@ -15,6 +15,7 @@ import automationRoutes from './routes/automation.routes.js';
 import pdfRoutes from './routes/pdf.routes.js';
 import { cleanupExpiredSessions } from './services/auth.service.js';
 import { logger } from './services/logger.js';
+import { secondaryVerifierStatus } from './services/ai/verifier.service.js';
 
 runMigrations();
 cleanupExpiredSessions();
@@ -39,18 +40,24 @@ export function createApp() {
   app.use('/api/pdf', pdfRoutes);
   app.get('/api/system-config', requireAuth, (_req, res) => {
     res.json({
-      phase: 2,
+      phase: 3,
       mockExternalServices: env.MOCK_EXTERNAL_SERVICES,
       features: {
         aiRouter: true,
         pdfQuestions: true,
+        pdfCompilation: env.ENABLE_PDF_COMPILATION,
+        multimodalVision: Boolean(env.GEMINI_API_KEY && (env.GEMINI_VISION_MODEL || env.GEMINI_MODEL)),
+        independentVisionVerification: secondaryVerifierStatus().configured,
+        scientificDiagramRouting: true,
+        strictPdfAudit: true,
         telegramDelivery: false,
         polls: false,
         formulaSheets: false,
         notes: false,
         jeeNews: false,
         googleDocs: false
-      }
+      },
+      limits: { maxPdfCount: env.MAX_PDF_COUNT, maxPdfSizeMb: env.MAX_PDF_SIZE_MB, maxQuestions: env.MAX_QUESTIONS, pdfWorkerConcurrency: env.PDF_WORKER_CONCURRENCY, diagramApprovalThreshold: env.DIAGRAM_APPROVAL_THRESHOLD, maxDiagramRetries: env.MAX_DIAGRAM_RETRIES, pdfRenderDpi: env.PDF_RENDER_DPI }
     });
   });
 

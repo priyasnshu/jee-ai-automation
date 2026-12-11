@@ -43,6 +43,9 @@ function pdfDocument(pages) {
 function itemLines(item, index) {
   const questionId = item.id ?? item.question_id ?? item.questionId ?? `item-${index + 1}`;
   const lines = [`QUESTION_MARKER:${questionId}`, `${index + 1}. ${item.question_number ?? item.questionNumber ?? 'Question'}: ${item.question_text ?? item.questionText ?? item.text ?? ''}`];
+  if (item.latex_text) lines.push(`LaTeX: ${item.latex_text}`);
+  const subquestions = Array.isArray(item.subquestions) ? item.subquestions : (() => { try { return JSON.parse(item.subquestions_json || '[]'); } catch { return []; } })();
+  for (const sub of subquestions) lines.push(`  ${sub.label ?? ''} ${sub.question_text ?? ''}`);
   const options = Array.isArray(item.options) ? item.options : (() => { try { return JSON.parse(item.options_json || '[]'); } catch { return []; } })();
   for (const option of options) lines.push(`   ${typeof option === 'object' ? option.label ?? option.text ?? JSON.stringify(option) : option}`);
   if (item.solution_text || item.solution) lines.push(`Solution: ${item.solution_text ?? item.solution}`);
@@ -62,6 +65,8 @@ export function buildPureNodePdf({ title = 'Question Paper', subtitle = '', item
     items.forEach((item, i) => {
       key.push(...wrap(`${i + 1}. Answer: ${item.answer ?? item.verified_answer ?? 'Not provided'}`));
       if (item.solution_text || item.solution) key.push(...wrap(`Verified solution: ${item.solution_text ?? item.solution}`));
+      const subs = Array.isArray(item.subquestions) ? item.subquestions : (() => { try { return JSON.parse(item.subquestions_json || '[]'); } catch { return []; } })();
+      for (const sub of subs) { key.push(...wrap(`  ${sub.label ?? ''} Answer: ${sub.answer ?? 'Not provided'}`)); if (sub.solution_text) key.push(...wrap(`  Verified solution: ${sub.solution_text}`)); }
       key.push('');
     });
     for (let i = 0; i < key.length; i += 56) pages.push(key.slice(i, i + 56));
@@ -74,7 +79,9 @@ export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', it
     const id = item.diagram_id ?? item.diagramId;
     const diagram = id && svgByDiagramId[id] ? String(svgByDiagramId[id]) : '';
     const options = Array.isArray(item.options) ? item.options : (() => { try { return JSON.parse(item.options_json || '[]'); } catch { return []; } })();
-    return `<article class="question"><span class="question-marker">QUESTION_MARKER:${escapeHtml(item.id ?? item.question_id ?? item.questionId ?? `item-${i + 1}`)}</span><h2>${i + 1}. ${escapeHtml(item.question_number ?? item.questionNumber ?? '')}</h2><p>${escapeHtml(item.question_text ?? item.questionText ?? item.text ?? '')}</p><ul>${options.map(o => `<li>${escapeHtml(typeof o === 'object' ? o.text ?? o.label ?? '' : o)}</li>`).join('')}</ul>${diagram ? `<div class="diagram">${diagram}</div>` : ''}</article>`;
+    const subquestions = Array.isArray(item.subquestions) ? item.subquestions : (() => { try { return JSON.parse(item.subquestions_json || '[]'); } catch { return []; } })();
+    const subquestionHtml = subquestions.map(sub => `<li><strong>${escapeHtml(sub.label ?? '')}</strong> ${escapeHtml(sub.question_text ?? '')}</li>`).join('');
+    return `<article class="question"><span class="question-marker">QUESTION_MARKER:${escapeHtml(item.id ?? item.question_id ?? item.questionId ?? `item-${i + 1}`)}</span><h2>${i + 1}. ${escapeHtml(item.question_number ?? item.questionNumber ?? '')}</h2><p>${escapeHtml(item.question_text ?? item.questionText ?? item.text ?? '')}</p>${item.latex_text ? `<p class="latex">${escapeHtml(item.latex_text)}</p>` : ''}<ul>${options.map(o => `<li>${escapeHtml(typeof o === 'object' ? o.text ?? o.label ?? '' : o)}</li>`).join('')}${subquestionHtml}</ul>${diagram ? `<div class="diagram">${diagram}</div>` : ''}</article>`;
   }).join('');
   const key = includeAnswerKey ? `<section class="answer-key"><h1>Answer Key &amp; Verified Solutions</h1>${items.map((item,i) => `<article><h2>${i + 1}. ${escapeHtml(item.answer ?? item.verified_answer ?? 'Not provided')}</h2><p>${escapeHtml(item.solution_text ?? item.solution ?? '')}</p></article>`).join('')}</section>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>@page{size:A4;margin:18mm}body{font:12pt Arial,sans-serif;color:#111;line-height:1.5}h1{font-size:22pt}h2{font-size:14pt}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.diagram svg{max-width:100%;height:auto}.answer-key{break-before:page}.answer-key article{break-inside:avoid}</style></head><body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(subtitle)}</p>${body}${key}</body></html>`;

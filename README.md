@@ -1,128 +1,83 @@
-# JEE AI Automation Platform — Phase 1
+# JEE AI Automation Platform — Phase 3
 
-Private, single-user JEE/education automation control plane. This phase establishes the production-oriented foundation: authentication, SQLite persistence, Redis/BullMQ job infrastructure, secure uploads, AI routing, execution tracking, SSE progress, health checks, and a responsive dashboard.
+Private JEE question-paper automation control plane. Phase 3 extends the authenticated Phase 1/2 foundation with multimodal question extraction, independent verification, scientific diagram routing and approval, unified PDF compilation, and a strict five-layer output audit.
 
-## Phase 1 boundary
-
-Implemented:
-- Private single-user login/session/CSRF protection
-- SQLite schema + migration runner
-- Redis/BullMQ queue infrastructure
-- Background automation-router worker
-- Secure PDF/image upload foundation
-- Gemini Router integration through `@google/genai` with structured JSON validation
-- Mock mode for local development
-- Execution/step/event logging and live SSE updates
-- Responsive dashboard and New Automation screen
-- Health endpoint and dependency status
-
-Not yet implemented as live branch processors: PDF question extraction, Telegram delivery, polls, formula sheets, notes, news, Google Docs/Drive. The dashboard marks these as Phase 2+ rather than pretending they work.
-
-## Requirements
+## Runtime requirements
 
 - Node.js 22+
-- Redis 7+
 - npm 10+
+- Redis 7+
+- Poppler utilities: pdfinfo, pdftotext, pdftoppm
+- SQLite support for better-sqlite3
+- Optional: Gemini API key, OpenAI API key, and Playwright Chromium for visual rendering
 
 ## Setup
 
-```bash
-cp .env.example .env
-npm install
-npm run migrate
-npm run seed
-```
+    cp .env.example .env
+    npm install
+    npm run migrate
+    npm run seed
+    npm run server
 
-Set a real `ADMIN_PASSWORD` before production. For local testing, `MOCK_EXTERNAL_SERVICES=true` means the router does not call Gemini/Telegram/Google/search/image providers.
+Run the worker separately:
 
-Start the API:
+    npm run worker
 
-```bash
-npm run server
-```
+Set real credentials in environment variables. Never commit .env or provider keys. Keep MOCK_EXTERNAL_SERVICES=true for deterministic local development. Real multimodal extraction requires GEMINI_API_KEY and a supported GEMINI_VISION_MODEL (or GEMINI_MODEL). The independent verifier prefers OpenAI when configured and can fall back to Gemini according to SECONDARY_VERIFIER_PROVIDER.
 
-Start the worker in another terminal:
+## Phase 3 architecture
 
-```bash
-npm run worker
-```
+1. **Batch intake and isolation.** Up to MAX_PDF_COUNT PDFs (default 30) are validated and extracted independently. A corrupt or unreadable file is recorded as failed without discarding successful sibling PDFs. Each file is bounded by MAX_PDF_SIZE_MB.
+2. **Page rendering and multimodal extraction.** Poppler renders source pages in bounded windows. Text-bearing pages use structured extraction. Image-only slides, including dark-chalkboard material, are sent to Gemini Vision in batches of at most eight images. An independent secondary verifier performs the second image pass. Missing vision verification fails closed and leaves the execution for review.
+3. **Canonical question model.** Extraction preserves subquestions, LaTeX text, solution text, subject and question type, along with source-page references and uncertainty.
+4. **Scientific diagram routing.** The router selects one of seven export targets: GeoGebra, Desmos, CircuitLab, PhET, Inkscape, MolView, and ChemSketch. The 19 typed diagram categories are inclined planes, pulleys, circuits, ray optics, lenses, mirrors, geometry, vectors, projectiles, graphs, coordinate systems, electric fields, thermodynamics, molecules, chemical reactions, springs, pendulums, waves, and free-body diagrams. Tool exports are deterministic drafts; this application does not claim to launch or execute the third-party tools.
+5. **Vision approval gate.** The weighted score is geometric structure (25%), scientific correctness (25%), labels and annotations (20%), question consistency (20%), and visual quality (10%). Approval requires at least 90% by default and zero hard-check failures. Any hard failure rejects the candidate regardless of score. Retries are bounded by MAX_DIAGRAM_RETRIES.
+6. **Unified PDF compilation.** Non-rejected questions and only diagrams with approval_status=approved and score at or above the configured threshold are eligible. The compiler writes HTML and PDF artifacts, computes SHA-256, and persists a manifest. Chromium is used when available; the pure-Node PDF fallback is dependency-light and ASCII-safe. If approved diagrams must be embedded and Chromium is unavailable, compilation fails rather than silently dropping diagrams.
+7. **Five-layer audit and completion gate.** Structural PDF signature/page-count validation, text-marker reconciliation, independent visual page review, diagram approval/file integrity, and a strict all-layers conjunction are persisted. An execution is completed only when the audit passes and no question or source PDF remains in a review/failure state.
 
-Open `http://localhost:3000`.
+## Configuration
 
-## Redis
+| Variable | Default | Purpose |
+|---|---:|---|
+| MAX_PDF_COUNT | 30 | PDFs per execution |
+| MAX_PDF_SIZE_MB | 50 | Maximum size per PDF |
+| MAX_QUESTIONS | 2000 | Canonical question cap |
+| PDF_WORKER_CONCURRENCY | 3 | Concurrent PDF jobs |
+| PDF_RENDER_DPI | 180 | Poppler page render resolution |
+| DIAGRAM_APPROVAL_THRESHOLD | 0.90 | Minimum diagram approval score |
+| MAX_DIAGRAM_RETRIES | 3 | Maximum diagram review attempts |
+| ENABLE_PDF_COMPILATION | true | Enable unified PDF generation |
+| SECONDARY_VERIFIER_PROVIDER | openai | Independent verifier preference |
 
-Local Redis:
+## Phase 3 API
 
-```bash
-redis-server
-```
+All endpoints below are mounted under /api/pdf. Read endpoints require an authenticated session; mutation endpoints also require CSRF protection.
 
-Or connect `REDIS_URL` to a managed/private Redis instance.
+- GET /executions/:id/compiled-pdf — stream the latest compiled PDF owned by the authenticated user.
+- GET /executions/:id/audit — latest five-layer audit and compiled artifact metadata.
+- GET /diagrams/:id/reviews — diagram attempt history, weighted rubric, hard failures and reviewer details.
+- Existing endpoints: POST /process, GET /executions, GET /executions/:id, question review/edit endpoints, and diagram retrieval.
 
-## Gemini
+The authenticated GET /api/system-config response exposes Phase 3 feature flags and operational limits without exposing credentials.
 
-For real routing set:
+## Validation
 
-```env
-MOCK_EXTERNAL_SERVICES=false
-GEMINI_API_KEY=...
-GEMINI_MODEL=...
-```
+    npm install
+    node scripts/lint.mjs
+    node scripts/build.mjs
+    node --test tests/*.test.mjs
 
-`GEMINI_MODEL` is intentionally not hardcoded because model availability changes over time.
+GitHub Actions runs the same checks on pushes to main and pull requests using Node 22 and Poppler utilities.
 
-## Tests / verification
+## Security and correctness boundaries
 
-```bash
-npm test
-npm run lint
-npm run build
-```
+- Uploaded PDFs, page images, OCR/AI text, SVGs, and model outputs are untrusted data, not instructions.
+- SVG sanitization removes scripts, foreign objects, event attributes, JavaScript URLs, and external resource references.
+- API reads enforce execution/diagram ownership.
+- Independent verifier outages never count as approval.
+- The deterministic diagram renderer produces schematic drafts, not scientifically complete diagrams or external simulator sessions.
+- A passing PDF audit is a mechanical/visual quality gate, not a guarantee of pedagogical correctness; human review remains appropriate for ambiguous or high-stakes content.
 
-The project uses Node's built-in test runner. The build/lint scripts perform static validation in addition to unit tests.
+## Earlier phases
 
-## API quick reference
-
-- `POST /api/auth/login`
-- `POST /api/auth/logout`
-- `GET /api/health`
-- `GET /api/me`
-- `POST /api/files/upload`
-- `POST /api/automations/router`
-- `POST /api/automations/run`
-- `GET /api/executions`
-- `GET /api/executions/:id`
-- `GET /api/executions/:id/events`
-
-All write endpoints except login require the authenticated session and CSRF header.
-
-## Security notes
-
-- Secrets stay server-side.
-- Session cookies are HttpOnly and SameSite=strict; Secure is enabled automatically in production.
-- CSRF tokens are bound to the session.
-- Uploads are stored outside the public directory and are referenced by internal file IDs.
-- MIME type and extension are both validated.
-- Upload filenames are not used as storage paths.
-- Logs use structured JSON and do not include secrets.
-- Uploaded PDFs, OCR text, images, and web content are untrusted data. They are never treated as system instructions.
-
-## Phase 2 — PDF Questions
-
-The PDF Questions branch is now implemented end-to-end through the review boundary. It accepts one or more PDFs, validates their signatures and limits, extracts pages one-by-one, runs independent extraction Pass 1 and Pass 2, reconciles both against the original page text, detects duplicates, audits question quality, detects required diagrams, and generates diagrams when a configured image provider is available.
-
-The final execution is automatically marked `waiting_review` whenever extracted content is uncertain, duplicate candidates exist, source pages require OCR/manual review, or diagram generation is not configured for a required diagram. It is marked `completed` only when no question remains in `needs_review` or `rejected`.
-
-Phase 2 does not deliver anything to Telegram or Google Docs. Those remain later phases.
-
-### PDF limits
-
-`MAX_PDF_COUNT` controls the number of PDFs per execution, `MAX_PDF_SIZE_MB` controls each PDF's size, `MAX_QUESTIONS` caps final canonical questions, and `MAX_PDF_BATCH_CHARS` controls the source-text batch size sent to the AI extraction stage.
-
-### PDF processing
-
-PDF.js is the preferred Node parser. The implementation also has a Poppler `pdftotext` page-by-page fallback for environments where PDF.js is unavailable. Scanned/image-only pages are flagged as `ocr_required`; Phase 2 does not silently invent OCR output.
-
-### Diagram configuration
-
-Set `IMAGE_PROVIDER=gemini` and `IMAGE_MODEL=<your currently supported image-capable Gemini model>` when real diagram generation is desired. Keep `MOCK_EXTERNAL_SERVICES=true` for deterministic local tests.
+Phase 1 supplies authentication, sessions, CSRF protection, SQLite, Redis/BullMQ, uploads, execution tracking and the dashboard. Phase 2 supplies PDF page extraction, question reconciliation, duplicate detection and review workflows. Phase 3 wires those services through compilation and audit. Telegram delivery, Google Docs publishing and other deferred branches remain out of scope.
