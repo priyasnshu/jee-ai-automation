@@ -20,12 +20,7 @@ const { me } = await import('../src/controllers/auth.controller.js');
 
 runMigrations();
 
-test('direct-dashboard mode defaults to no login and provisions one default workspace user', t => {
-  t.after(() => {
-    closeDb();
-    rmSync(directory, { recursive: true, force: true });
-  });
-
+test('direct-dashboard mode defaults to no login and provisions one default workspace user', () => {
   assert.equal(env.AUTH_REQUIRED, false);
   const first = getOrCreateDefaultUser();
   const second = getOrCreateDefaultUser();
@@ -60,7 +55,11 @@ test('requireAuth creates an HttpOnly session and requireCsrf accepts its token'
   assert.equal(csrfContinued, true);
 });
 
-test('GET /api/auth/me returns the active mode and CSRF token', () => {
+test('GET /api/auth/me returns the active mode and CSRF token', t => {
+  t.after(() => {
+    closeDb();
+    rmSync(directory, { recursive: true, force: true });
+  });
   let response;
   me({ auth: { user_id: 'user_test', email: 'workspace@example.test', display_name: 'JEE Studio Workspace', csrf_token: 'csrf-test' } }, {
     json(body) { response = body; }
