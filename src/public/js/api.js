@@ -32,3 +32,7 @@ export async function approvePdfQuestion(id) { return request(`/api/pdf/question
 export async function rejectPdfQuestion(id) { return request(`/api/pdf/questions/${encodeURIComponent(id)}/reject`, { method:'POST' }); }
 export async function regeneratePdfQuestion(id) { return request(`/api/pdf/questions/${encodeURIComponent(id)}/regenerate`, { method:'POST' }); }
 export async function finalizePdfExecution(id) { return request(`/api/pdf/executions/${encodeURIComponent(id)}/finalize`, { method:'POST' }); }
+
+export async function pdfAudit(id) { return request(`/api/pdf/executions/${encodeURIComponent(id)}/audit`); }
+export async function diagramReviews(id) { return request(`/api/pdf/diagrams/${encodeURIComponent(id)}/reviews`); }
+export function compiledPdfUrl(id) { return `/api/pdf/executions/${encodeURIComponent(id)}/compiled-pdf`; }
