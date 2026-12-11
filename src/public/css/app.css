@@ -980,3 +980,16 @@ button:focus-visible, a:focus-visible, [role='button']:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Keep status text on neutral surfaces so the supplied status hues retain AA contrast. */
+.status-pill, .review-issues, .audit-issues, .pipeline-safeguards,
+.audit-layer.pass, .audit-layer.fail {
+  background: var(--surface);
+}
+.view p, .auth-card > p, .topbar p {
+  font-size: 15px;
+}
+.primary-button, .ghost-button, .icon-button {
+  font-size: 13px;
+}
