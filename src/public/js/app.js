@@ -164,7 +164,7 @@ function renderPdfPreview(data){
   $('#pdfFinalizeBtn').disabled=Boolean(s.needs_review||s.rejected);renderAuditPanel();renderPdfQuestionList();
 }
 function renderMathPreview(el){
-  if(window.renderMathInElement&&el)window.renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\\\[',right:'\\\\]',display:true},{left:'\\\\(',right:'\\\\)',display:false},{left:'$',right:'$',display:false}],throwOnError:false,strict:'ignore'});
+  if(window.renderMathInElement&&el)window.renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}],throwOnError:false,strict:'ignore'});
 }
 function renderPdfQuestionList(){
   const questions=currentPdfQuestions();
@@ -179,7 +179,7 @@ function renderRubric(rubric){
 function renderDiagramReview(diagram){
   if(!diagram)return '';
   const result=state.diagramReviews[diagram.id],reviews=result?.reviews||[],latest=reviews[reviews.length-1];
-  const raw=Number(latest?.score),score=Number.isFinite(raw)?Math.max(0,Math.min(100,Math.round(raw<=1?raw*100:raw))):null;
+  const raw=latest?.score,parsed=raw===null||raw===undefined||raw===''?NaN:Number(raw),score=Number.isFinite(parsed)?Math.max(0,Math.min(100,Math.round(parsed<=1?parsed*100:parsed))):null;
   const approved=score!==null&&score>=90;
   return `<div class="diagram-meta"><span class="status-pill info">7-tool diagram engine</span><span class="status-pill ${approved?'success':'warning'}">${score===null?'Vision review pending':approved?'Vision approved':'Review below threshold'}</span></div>
     <div class="diagram-score-wrap"><div class="diagram-score-line"><strong class="diagram-score">${score===null?'—':`${score}%`}</strong><span class="diagram-score-note">Vision Approval · 90% target</span></div><div class="score-track" role="meter" aria-label="Vision approval score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${score??0}"><span style="width:${score??0}%"></span><i class="score-threshold" aria-hidden="true"></i></div></div>
