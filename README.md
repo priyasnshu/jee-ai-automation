@@ -11,6 +11,27 @@ Private JEE question-paper automation control plane. Phase 3 extends the authent
 - SQLite support for better-sqlite3
 - Playwright Chromium for SVG preview rendering, HTML-to-PDF compilation and visual audit (install with npx playwright install chromium)\n- Gemini API key and an independent verifier key for live multimodal approval; credentials are configured through environment variables
 
+## Deploy on Render
+
+This repository includes a Render Blueprint (`render.yaml`) and production Docker image.
+
+1. Push or select the `main` branch containing this Blueprint.
+2. In the Render Dashboard, choose **New → Blueprint**, connect `priyasnshu/jee-ai-automation`, and select `main`.
+3. Review the proposed web service, persistent disk, and managed Key Value (Redis) resource.
+4. During the initial Blueprint setup, provide the prompted `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The application rejects missing/invalid admin credentials at startup, so these two values must be supplied before the first deploy. Use a unique password of at least 12 characters.
+5. Add provider credentials in the Render service's **Environment** page when ready: `GEMINI_API_KEY` and a supported Gemini model for extraction, plus `OPENAI_API_KEY` for the independent verifier. Optional integrations (Google, Telegram, search, image and OCR providers) can remain unset until used.
+6. Create/sync the Blueprint and let Render build and deploy the Docker image. Render generates `SESSION_SECRET`; Redis is connected automatically through the private service connection.
+7. After deployment, open the service URL and verify `/health` returns HTTP 200. The health check requires SQLite, Redis, and the worker heartbeat to be healthy.
+
+### Render operational notes
+
+- The web service runs the HTTP server and BullMQ worker in one supervised container because the current health check reads the worker heartbeat from the same SQLite database. Do not scale this service to multiple instances without first moving SQLite to a shared production database and separating the worker service.
+- The SQLite database is stored on the attached persistent disk at `/app/storage`. Keep the disk attached; container filesystems are otherwise ephemeral.
+- The Blueprint uses a paid `starter` web plan and Key Value plan so the service can use a persistent disk and managed Redis. Render plan availability and pricing are controlled by Render and may change.
+- `sync: false` values are prompted for during the initial Blueprint creation only. Render does not prompt again on later Blueprint syncs; add or rotate those values manually in the Dashboard.
+- `MOCK_EXTERNAL_SERVICES=false` is set for production. Without real provider credentials, AI-backed features will not be operational even though the web service can start.
+- The service trusts one proxy hop (`TRUST_PROXY=1`) for Render's HTTPS proxy. Do not expose the container directly outside Render.
+
 ## Setup
 
     cp .env.example .env

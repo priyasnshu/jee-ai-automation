@@ -16,6 +16,7 @@ import pdfRoutes from './routes/pdf.routes.js';
 import { cleanupExpiredSessions } from './services/auth.service.js';
 import { logger } from './services/logger.js';
 import { secondaryVerifierStatus } from './services/ai/verifier.service.js';
+import { health } from './controllers/health.controller.js';
 
 runMigrations();
 cleanupExpiredSessions();
@@ -32,6 +33,8 @@ export function createApp() {
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: false, limit: '2mb' }));
 
+  // Render probes this unauthenticated root-level endpoint.
+  app.get('/health', health);
   app.get('/api', (_req, res) => res.json({ name: 'JEE AI Automation Platform', phase: 2, status: 'pdf-questions' }));
   app.use('/api', healthRoutes);
   app.use('/api/auth', authRoutes);

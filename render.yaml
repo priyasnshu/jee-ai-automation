@@ -1,0 +1,109 @@
+services:
+  - type: web
+    name: jee-ai-automation
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    healthCheckPath: /health
+    disk:
+      name: app-storage
+      mountPath: /app/storage
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_URL
+        value: ./storage/app.sqlite
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: jee-ai-automation-redis
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SESSION_TTL_HOURS
+        value: "12"
+      - key: REMEMBER_ME_TTL_DAYS
+        value: "30"
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: GEMINI_VISION_MODEL
+        sync: false
+      - key: SECONDARY_VERIFIER_PROVIDER
+        value: openai
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_VISION_MODEL
+        value: gpt-4.1
+      - key: DIAGRAM_APPROVAL_THRESHOLD
+        value: "0.90"
+      - key: MAX_DIAGRAM_RETRIES
+        value: "3"
+      - key: ENABLE_PDF_COMPILATION
+        value: "true"
+      - key: PDF_RENDER_DPI
+        value: "180"
+      - key: PDF_WORKER_CONCURRENCY
+        value: "3"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHANNEL_ID
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: SEARCH_PROVIDER
+        sync: false
+      - key: SEARCH_API_KEY
+        sync: false
+      - key: IMAGE_PROVIDER
+        sync: false
+      - key: IMAGE_MODEL
+        sync: false
+      - key: OCR_PROVIDER
+        sync: false
+      - key: AUTO_PUBLISH
+        value: "false"
+      - key: AUTO_PUBLISH_CONFIDENCE_THRESHOLD
+        value: "0.90"
+      - key: POLL_EXPIRATION_HOURS
+        value: "24"
+      - key: MAX_PDF_COUNT
+        value: "30"
+      - key: MAX_PDF_SIZE_MB
+        value: "50"
+      - key: MAX_IMAGE_SIZE_MB
+        value: "10"
+      - key: MAX_QUESTIONS
+        value: "2000"
+      - key: MAX_PDF_BATCH_CHARS
+        value: "45000"
+      - key: MAX_AI_RETRIES
+        value: "3"
+      - key: MOCK_EXTERNAL_SERVICES
+        value: "false"
+      - key: LOG_LEVEL
+        value: info
+      - key: TRUST_PROXY
+        value: "1"
+
+  - type: keyvalue
+    name: jee-ai-automation-redis
+    plan: starter
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
