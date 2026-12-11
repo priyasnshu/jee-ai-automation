@@ -1,6 +1,6 @@
 import * as api from './api.js';
 
-const state = { user: null, files: [], pdfFiles: [], executions: [], config: null, health: null, selectedExecution: null, stream: null, pdfExecution: null, pdfAudit: null, diagramReviews: {}, pdfFilter: 'all', pdfSearch: '', lightboxTrigger: null };
+const state = { user: null, authRequired: true, files: [], pdfFiles: [], executions: [], config: null, health: null, selectedExecution: null, stream: null, pdfExecution: null, pdfAudit: null, diagramReviews: {}, pdfFilter: 'all', pdfSearch: '', lightboxTrigger: null };
 const featureMeta = [
   { id:'pdf', title:'PDF Studio', icon:'▤', description:'PDF ingestion → multi-pass extraction → diagram review → final audit.', phase:'Phase 3', enabled:true, branch:'pdf_questions' }
 ];
@@ -14,10 +14,10 @@ function formatBytes(bytes){ const value=Number(bytes)||0; if(value<1024)return 
 function renderAiSetupCallouts(){ const gemini=state.health?.gemini; const missing=Boolean(gemini&&(gemini.configured===false||gemini.status==='not_configured'))&&state.health?.status!=='error'; $('[data-ai-setup-callout]').forEach(el=>el.classList.toggle('hidden',!missing)); }
 function statusClass(ok){ return ok ? 'ok' : 'warn'; }
 
-function setAuthVisible(authenticated) {
+function setAuthVisible(authenticated, authRequired = state.authRequired) {
   $('#app').classList.toggle('hidden', !authenticated);
   $('#loginView').classList.toggle('hidden', authenticated);
-  $('#logoutBtn').classList.toggle('hidden', !authenticated);
+  $('#logoutBtn').classList.toggle('hidden', !authenticated || !authRequired);
 }
 
 function closeMobileSidebar(){ $('#sidebar').classList.remove('open'); $('#sidebarBackdrop').classList.remove('visible'); }
@@ -250,7 +250,7 @@ $('#togglePassword').addEventListener('click',()=>{
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.1 0 9.5 7 9.5 7a16 16 0 0 1-3.1 3.8M6.2 6.2C3.9 7.8 2.5 12 2.5 12s3.4 7 9.5 7c1.2 0 2.3-.3 3.3-.7"/></svg>'
     : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>';
 });
-$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();try{const data=await api.login({email:$('#loginEmail').value.trim(),password:$('#loginPassword').value,rememberMe:$('#rememberMe').checked});state.user=data.user;setAuthVisible(true);$('#userBadge').textContent=data.user.email;showView('dashboard');await Promise.all([refreshHealth(),refreshExecutions()]);}catch(err){toast(err.message,'error');}});
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();try{const data=await api.login({email:$('#loginEmail').value.trim(),password:$('#loginPassword').value,rememberMe:$('#rememberMe').checked});state.user=data.user;state.authRequired=data.authRequired!==false;setAuthVisible(true,state.authRequired);$('#userBadge').textContent=data.user.email;showView('dashboard');await Promise.all([refreshHealth(),refreshExecutions()]);}catch(err){toast(err.message,'error');}});
 $('#logoutBtn').addEventListener('click',async()=>{try{await api.logout();}finally{state.user=null;setAuthVisible(false);location.reload();}});
 $('#mobileMenu').addEventListener('click',()=>$('#sidebar').classList.contains('open')?closeMobileSidebar():openMobileSidebar());
 $('#sidebarBackdrop').addEventListener('click',closeMobileSidebar);
@@ -299,6 +299,6 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{ const viewButton=e.target.closest('[data-view]'); if(viewButton){const view=viewButton.dataset.view; if(viewButton.dataset.branch){$('#branch').value=viewButton.dataset.branch;} showView(view); return;} const row=e.target.closest('[data-execution-id]'); if(row)showExecution(row.dataset.executionId); });
 
 (async function boot(){
-  try{ const me=await api.getMe(); state.user=me.user; setAuthVisible(true); $('#bootView').classList.add('hidden'); $('#userBadge').textContent=me.user.email; showView('dashboard'); await Promise.all([refreshHealth(),refreshExecutions()]); }
+  try{ const me=await api.getMe(); state.user=me.user; state.authRequired=me.authRequired!==false; setAuthVisible(true,state.authRequired); $('#bootView').classList.add('hidden'); $('#userBadge').textContent=me.user.email; showView('dashboard'); await Promise.all([refreshHealth(),refreshExecutions()]); }
   catch{ state.user=null; setAuthVisible(false); $('#bootView').classList.add('hidden'); }
 })();
