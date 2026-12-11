@@ -69,9 +69,9 @@ export function createApp() {
     index: 'index.html',
     maxAge: env.NODE_ENV === 'production' ? '1h' : 0,
     setHeaders(res, filePath) {
-      // HTML is the deployment entry point; always revalidate it so browsers
-      // don't keep serving a previous release's shell after a deploy.
-      if (filePath === path.join(publicDir, 'index.html')) {
+      // These assets use stable filenames, so revalidate every response to keep
+      // the HTML shell, styles, and scripts in sync across deployments.
+      if (['.html', '.css', '.js'].includes(path.extname(filePath).toLowerCase())) {
         res.setHeader('Cache-Control', 'no-cache');
       }
     }
