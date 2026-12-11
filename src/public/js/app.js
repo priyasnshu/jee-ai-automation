@@ -215,14 +215,20 @@ $('#pdfQuestionSearch').addEventListener('input',e=>{state.pdfSearch=e.target.va
 $('#refreshHealthBtn').addEventListener('click',async()=>{await refreshHealth();$('#healthSummary').textContent=`Last checked ${new Date().toLocaleTimeString()} · ${state.health?.status||'unknown'}`;});
 $('#pdfForm').addEventListener('submit',handlePdfRun);
 $('#pdfFinalizeBtn').addEventListener('click',async()=>{ if(!state.pdfExecution)return; try{await api.finalizePdfExecution(state.pdfExecution.execution.id);toast('PDF execution finalized.','success');await showPdfExecution(state.pdfExecution.execution.id);await refreshExecutions();}catch(e){toast(e.message,'error');} });
-$('#pdfQuestionsList').addEventListener('input',e=>{if(e.target.matches('[data-question-text]')){const preview=e.target.closest('[data-question-card]')?.querySelector('.math-preview');if(preview){preview.textContent=e.target.value;if(window.renderMathInElement)window.renderMathInElement(preview,{delimiters:[{left:'$',right:'$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'
+$('#pdfQuestionsList').addEventListener('input',e=>{
+  if(!e.target.matches('[data-question-text]'))return;
+  const preview=e.target.closest('[data-question-card]')?.querySelector('.math-preview');
+  if(!preview)return;
+  preview.textContent=e.target.value;
+  if(window.renderMathInElement)window.renderMathInElement(preview,{throwOnError:false,strict:'ignore'});
+});
 $('#pdfRunNew').addEventListener('click',()=>{ window.scrollTo({top:0,behavior:'smooth'}); $('#pdfInstruction').focus(); });
 
 document.addEventListener('click',e=>{
   const removePdf=e.target.closest('[data-pdf-remove]');
   if(removePdf){state.pdfFiles=state.pdfFiles.filter(file=>file.id!==removePdf.dataset.pdfRemove);renderPdfFiles();return;}
   const filter=e.target.closest('[data-pdf-filter]');
-  if(filter){state.pdfFilter=filter.dataset.pdfFilter;$('[data-pdf-filter]').forEach(tab=>{const active=tab===filter;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});renderPdfQuestionList();return;}
+  if(filter){state.pdfFilter=filter.dataset.pdfFilter;$$('[data-pdf-filter]').forEach(tab=>{const active=tab===filter;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});renderPdfQuestionList();return;}
   const pdfExec=e.target.closest('[data-pdf-execution-id]');
   if(pdfExec){ showPdfExecution(pdfExec.dataset.pdfExecutionId); return; }
   const action=e.target.closest('[data-q-action]');
