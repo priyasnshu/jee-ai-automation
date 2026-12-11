@@ -1,0 +1,27 @@
+name: Unpack Phase 2 Base
+on:
+  push:
+    paths:
+      - '.github/workflows/unpack-base.yml'
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack existing repo archives
+        run: |
+          unzip -q -o jee-ai-automation-phase2.zip -d .
+          mkdir -p /tmp/p1
+          unzip -q -o jee-ai-automation-phase1-tablet-final.zip -d /tmp/p1
+          cp -r /tmp/p1/jee-ai-automation/.devcontainer .
+          cp /tmp/p1/jee-ai-automation/scripts/start-all.sh scripts/
+          rm -f .github/workflows/unpack-base.yml
+      - name: Commit unpacked base to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Unpack Phase 2 base + tablet devcontainer onto main"
+          git push origin main
