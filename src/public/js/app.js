@@ -241,7 +241,6 @@ document.addEventListener('click',e=>{ const viewButton=e.target.closest('[data-
   try{ const me=await api.getMe(); state.user=me.user; setAuthVisible(true); $('#bootView').classList.add('hidden'); $('#userBadge').textContent=me.user.email; showView('dashboard'); await Promise.all([refreshHealth(),refreshExecutions()]); }
   catch{ state.user=null; setAuthVisible(false); $('#bootView').classList.add('hidden'); }
 })();
-,right:'
 $('#pdfRunNew').addEventListener('click',()=>{ window.scrollTo({top:0,behavior:'smooth'}); $('#pdfInstruction').focus(); });
 
 document.addEventListener('click',e=>{
