@@ -2,15 +2,11 @@ services:
   - type: web
     name: jee-ai-automation
     runtime: docker
-    plan: starter
+    plan: free
     dockerfilePath: ./Dockerfile
     dockerContext: .
     autoDeploy: true
     healthCheckPath: /health
-    disk:
-      name: app-storage
-      mountPath: /app/storage
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
@@ -104,6 +100,7 @@ services:
 
   - type: keyvalue
     name: jee-ai-automation-redis
-    plan: starter
+    plan: free
     maxmemoryPolicy: noeviction
+    persistenceMode: off
     ipAllowList: []
