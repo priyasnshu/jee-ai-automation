@@ -275,7 +275,8 @@ input:focus, textarea:focus, select:focus { border-color: #6598dc; box-shadow: 0
   background: linear-gradient(150deg, rgba(30,48,70,.5), rgba(13,20,29,.7));
 }
 .route-decision.empty-route { align-items: center; justify-content: center; text-align: center; }
-.route-symbol { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; color: #a8ceff; background: #1d3551; font-size: 20px; }
+.route-symbol { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid rgba(139,184,255,.2); border-radius: 11px; color: #b9d5ff; background: linear-gradient(145deg, #254567, #172b43); box-shadow: inset 0 1px rgba(255,255,255,.1), 0 8px 22px rgba(25,72,128,.2); }
+.route-symbol svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .route-decision strong { font-size: 12px; }
 .route-decision p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
 .route-branch { display: inline-flex; padding: 6px 9px; border: 1px solid rgba(115,169,238,.25); border-radius: 99px; color: #b8d4fa; background: rgba(90,145,220,.14); font-size: 9px; font-weight: 800; }
