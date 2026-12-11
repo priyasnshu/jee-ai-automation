@@ -103,17 +103,17 @@
       </header>
       <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
 
-      <section id="dashboardView" class="view hidden">
-        <div class="welcome-row"><div><div class="eyebrow">OVERVIEW</div><h2>Workspace overview</h2><p>Monitor your pipelines, infrastructure, and recent activity.</p></div><button class="primary-button" data-view="new"><span>＋</span> New automation</button></div>
-        <div class="status-grid" id="statusGrid"></div><div class="metric-grid" id="metrics"></div>
-        <aside class="ai-setup-callout hidden" data-ai-setup-callout role="note">
-          <div class="callout-icon" aria-hidden="true">✦</div>
-          <div><strong>Connect your AI providers for live extraction</strong><p>Add <code>GEMINI_API_KEY</code> and <code>OPENAI_API_KEY</code> in the Render Environment settings, then redeploy. Live extraction and independent vision verification depend on provider configuration.</p></div>
-        </aside>
-        <div class="section-heading"><div><div class="eyebrow">ACTIVE WORKSPACE</div><h2>Phase 3 workflows</h2><p>Production surfaces available in this release.</p></div></div>
-        <div class="branch-grid" id="branchGrid"></div>
-        <div class="section-heading compact"><div><div class="eyebrow">LATEST RUNS</div><h2>Recent activity</h2><p>Your latest automation executions.</p></div><button class="ghost-button" data-view="executions">View all executions →</button></div>
-        <div id="recentExecutions" class="execution-list"></div>
+      <section id="dashboardView" class="view hidden home-view">
+        <section class="home-hero" aria-labelledby="homeGreeting">
+          <div class="home-hero-copy"><div class="home-greeting-kicker">YOUR STUDY WORKSPACE</div><h2 id="homeGreeting">Good evening</h2><p>Extract, verify, and compile JEE question sets from your lecture PDFs.</p></div>
+          <button class="primary-button home-primary-cta" type="button" data-view="pdf"><span aria-hidden="true">＋</span> Create question set</button>
+        </section>
+        <div id="homeStatusStrip" class="home-status-strip" role="status" aria-live="polite"><span class="home-status-dot warn" aria-hidden="true"></span><span class="home-status-copy">Checking services…</span><a href="#settings">View <span aria-hidden="true">→</span></a></div>
+        <aside id="homeSetupBanner" class="home-setup-banner hidden" role="note"><span class="home-setup-mark" aria-hidden="true">i</span><span>AI extraction needs setup before your first run.</span><a href="#settings">Open Settings <span aria-hidden="true">→</span></a></aside>
+        <div id="metrics" class="metric-grid home-metrics hidden" aria-label="Execution statistics"></div>
+        <section class="home-section recent-section" aria-labelledby="recentRunsTitle"><div class="home-section-heading"><h2 id="recentRunsTitle">Recent runs</h2><a href="#runs">View all <span aria-hidden="true">→</span></a></div><div id="recentExecutions" class="home-recent-list"></div></section>
+        <section class="home-roadmap-card" aria-labelledby="roadmapTitle"><div class="roadmap-heading"><span class="roadmap-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19.5V5.8a1.8 1.8 0 0 1 1.8-1.8H20v15.5H5.8A1.8 1.8 0 0 0 4 21.3"/><path d="M4 16.5c.5-.7 1.1-1 1.8-1H20M8 8h8M8 11.5h5"/></svg></span><div><h2 id="roadmapTitle">Roadmap</h2><p>More study tools are on the way.</p></div></div><ul class="roadmap-items"><li>JEE News</li><li>Polls</li><li>Formula Sheets</li><li>Notes</li></ul></section>
+        <div id="statusGrid" class="status-grid home-status-compat hidden" aria-hidden="true"></div>
       </section>
 
       <section id="newView" class="view hidden">
@@ -136,10 +136,6 @@
 
       <section id="pdfView" class="view hidden">
         <div class="welcome-row"><div><div class="eyebrow">PHASE 3 / DOCUMENT INTELLIGENCE</div><h2>PDF Studio</h2><p>Extract, independently verify, reconcile, audit, and prepare release-ready JEE question sets.</p></div><button class="primary-button" id="pdfRunNew">＋ New PDF run</button></div>
-        <aside class="ai-setup-callout hidden" data-ai-setup-callout role="note">
-          <div class="callout-icon" aria-hidden="true">✦</div>
-          <div><strong>Connect your AI providers for live extraction</strong><p>Add <code>GEMINI_API_KEY</code> and <code>OPENAI_API_KEY</code> in the Render Environment settings, then redeploy. Live extraction and independent vision verification depend on provider configuration.</p></div>
-        </aside>
         <div class="new-grid pdf-workspace">
           <div class="panel hero-panel"><div class="eyebrow">SOURCE INGESTION</div><h2>Build a verified question set</h2><p>Upload up to 30 PDFs per batch. Each file is processed against the original pages with independent extraction and reconciliation passes.</p>
             <form id="pdfForm">
@@ -175,7 +171,7 @@
       </section>
 
       <section id="executionsView" class="view hidden"><div class="welcome-row"><div><div class="eyebrow">ACTIVITY LOG</div><h2>Executions</h2><p>Persistent automation history and live processing status.</p></div><button class="primary-button" data-view="new">＋ New automation</button></div><div id="allExecutions" class="execution-list"></div></section>
-      <section id="healthView" class="view hidden"><div class="welcome-row"><div><div class="eyebrow">INFRASTRUCTURE</div><h2>System health</h2><p>Live checks for the services powering your JEE Studio workspace.</p></div><button id="refreshHealthBtn" class="ghost-button">↻ Refresh checks</button></div><div id="healthGrid" class="status-grid health-grid"></div><div class="panel health-note"><div class="eyebrow">ENVIRONMENT</div><h3>Phase 3 service status</h3><p class="muted">Health checks report current connectivity and worker readiness. Provider secrets remain server-side and are never rendered into this page.</p><div id="healthSummary" class="health-summary">Waiting for health checks…</div></div></section>
+      <section id="healthView" class="view hidden"><div class="welcome-row"><div><div class="eyebrow">INFRASTRUCTURE</div><h2>System health</h2><p>Live checks for the services powering your JEE Studio workspace.</p></div><button id="refreshHealthBtn" class="ghost-button">↻ Refresh checks</button></div><div id="healthGrid" class="status-grid health-grid"></div><div id="settingsSetupCallout" class="ai-setup-callout hidden" data-ai-setup-callout role="note"><div class="callout-icon" aria-hidden="true">✦</div><div><strong>AI provider setup</strong><p>Configure the required provider credentials in your deployment environment, then redeploy to enable live extraction and independent verification.</p></div></div><div class="panel health-note"><div class="eyebrow">ENVIRONMENT</div><h3>Phase 3 service status</h3><p class="muted">Health checks report current connectivity and worker readiness. Provider secrets remain server-side and are never rendered into this page.</p><div id="healthSummary" class="health-summary">Waiting for health checks…</div></div></section>
       <section id="placeholderView" class="view hidden"><div class="panel empty-panel"><div class="eyebrow">COMING SOON</div><h2 id="placeholderTitle">Feature</h2><p id="placeholderText">This workspace is planned for a future phase.</p></div></section>
     </main>
     <nav class="bottom-nav" aria-label="Primary navigation">
