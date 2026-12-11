@@ -188,6 +188,9 @@ img { max-width: 100%; }
 
 .new-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, .55fr); align-items: start; gap: 13px; }
 .panel { padding: 20px; }
+.hero-panel { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(ellipse at 10% 0%, rgba(83,139,214,.14), transparent 48%), linear-gradient(155deg, rgba(20,30,43,.98), rgba(13,20,30,.98)); }
+.hero-panel::before { position: absolute; z-index: -1; inset: 0; background-image: radial-gradient(rgba(148,178,214,.075) .7px, transparent .7px), radial-gradient(ellipse at 90% 8%, rgba(60,111,180,.13), transparent 42%); background-size: 20px 20px, auto; content: ""; }
+.hero-panel > * { position: relative; }
 .hero-panel h2 { margin: 7px 0; font-size: 19px; letter-spacing: -.04em; }
 .hero-panel > p { margin: 0 0 19px; color: var(--muted); font-size: 10px; line-height: 1.7; }
 form { display: grid; gap: 13px; }
