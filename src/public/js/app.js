@@ -299,6 +299,30 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{ const viewButton=e.target.closest('[data-view]'); if(viewButton){const view=viewButton.dataset.view; if(viewButton.dataset.branch){$('#branch').value=viewButton.dataset.branch;} showView(view); return;} const row=e.target.closest('[data-execution-id]'); if(row)showExecution(row.dataset.executionId); });
 
 (async function boot(){
-  try{ const me=await api.getMe(); state.user=me.user; state.authRequired=me.authRequired!==false; setAuthVisible(true,state.authRequired); $('#bootView').classList.add('hidden'); $('#userBadge').textContent=me.user.email; showView('dashboard'); await Promise.all([refreshHealth(),refreshExecutions()]); }
-  catch{ state.user=null; setAuthVisible(false); $('#bootView').classList.add('hidden'); }
+  let me;
+  try {
+    me = await api.getMe();
+  } catch (error) {
+    // Only failure to establish the session should send the visitor to login.
+    state.user = null;
+    setAuthVisible(false);
+    $('#bootView').classList.add('hidden');
+    return;
+  }
+
+  // Authentication succeeded: enter the application before loading optional
+  // dashboard data. A health/execution/UI failure must not undo authentication.
+  state.user = me.user;
+  state.authRequired = me.authRequired !== false;
+  setAuthVisible(true, state.authRequired);
+  $('#bootView').classList.add('hidden');
+  $('#userBadge').textContent = me.user.email;
+  showView('dashboard');
+
+  try {
+    await Promise.all([refreshHealth(), refreshExecutions()]);
+  } catch (error) {
+    console.error('Dashboard initialization failed after authentication:', error);
+    toast('Dashboard opened, but some status data could not be loaded.', 'error');
+  }
 })();
