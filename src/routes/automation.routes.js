@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import { previewRouter, runAutomation, executions, execution, executionEvents } from '../controllers/automation.controller.js';
+import { requireAuth, requireCsrf } from '../middleware/auth.js';
+const router = Router();
+router.post('/router', requireAuth, requireCsrf, previewRouter);
+router.post('/run', requireAuth, requireCsrf, runAutomation);
+router.get('/executions', requireAuth, executions);
+router.get('/executions/:id', requireAuth, execution);
+router.get('/executions/:id/events', requireAuth, executionEvents);
+export default router;

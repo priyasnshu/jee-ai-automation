@@ -1,0 +1,115 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 510 >>
+stream
+BT
+/F1 10 Tf
+50 750 Td
+(Q1. Which unit is dimensionally consistent with velocity?) Tj
+0 -28 Td
+(Q2. A measured length is 2.0 m. Find its uncertainty.) Tj
+0 -28 Td
+(Q3. Which quantity is dimensionless? \(A\) Area \(B\) Strain \(C\) Force \(D\) Momentum) Tj
+0 -28 Td
+(Q4. Calculate the percentage error when x = 10 ± 0.5.) Tj
+0 -28 Td
+(Q5. A physical quantity is measured in a laboratory. The first reading is recorded as 12.0 units and) Tj
+0 -28 Td
+(Q6. Find the number of significant figures in 0.00450.) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 526 >>
+stream
+BT
+/F1 10 Tf
+50 750 Td
+(the instrument has a least count of 0.1 unit. The second reading is 12.2 units. Explain how the average should be reported.) Tj
+0 -28 Td
+(Q7. The dimensions of a constant in v = u + at are?) Tj
+0 -28 Td
+(Q8. Which relation is correct? \(A\) v = u + at \(B\) v = ut \(C\) v = u - a/t \(D\) v = ua + t) Tj
+0 -28 Td
+(Q9. A screw gauge has pitch 1 mm and 100 divisions. Find least count.) Tj
+0 -28 Td
+(Q10. Convert 1 km/h into m/s.) Tj
+0 -28 Td
+(Q11. A quantity has dimensions M L T^-2. Identify it.) Tj
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 537 >>
+stream
+BT
+/F1 10 Tf
+50 750 Td
+(Q12. A block is placed on an inclined plane and forces acting on the block must be resolved. Draw or identify the required setup.) Tj
+0 -28 Td
+(Q13. A car travels 100 m in 5 s. Find average speed.) Tj
+0 -28 Td
+(Q14. Which graph represents uniform velocity motion?) Tj
+0 -28 Td
+(Q15. The angle between two vectors is 60 degrees. Find their dot product relation.) Tj
+0 -28 Td
+(Q16. A ray strikes a plane mirror. State the law of reflection.) Tj
+0 -28 Td
+(Q17. Calculate the resistance of a wire using V = IR.) Tj
+ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 270 >>
+stream
+BT
+/F1 10 Tf
+50 750 Td
+(Q18. A quantity is measured as 4.00 ± 0.02. State the relative uncertainty.) Tj
+0 -28 Td
+(Q19. Calculate the percentage error when x = 10 ± 0.5.) Tj
+0 -28 Td
+(Q20. A projectile is launched at an angle. Identify the graph of its trajectory.) Tj
+ET
+endstream
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000134 00000 n 
+0000000204 00000 n 
+0000000330 00000 n 
+0000000891 00000 n 
+0000001017 00000 n 
+0000001594 00000 n 
+0000001720 00000 n 
+0000002308 00000 n 
+0000002436 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R >>
+startxref
+2758
+%%EOF

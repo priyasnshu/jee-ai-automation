@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import { upload } from '../middleware/upload.js';
+import { uploadFiles, listFiles, downloadFile } from '../controllers/files.controller.js';
+import { requireAuth, requireCsrf } from '../middleware/auth.js';
+import { env } from '../config/env.js';
+const router = Router();
+router.get('/', requireAuth, listFiles);
+router.get('/:id/download', requireAuth, downloadFile);
+router.post('/upload', requireAuth, requireCsrf, upload.array('files', env.MAX_PDF_COUNT), uploadFiles);
+export default router;

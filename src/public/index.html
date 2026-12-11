@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1117" />
+  <title>JEE AI Automation</title>
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><div class="brand-mark">J</div><div><strong>JEE AI</strong><span>Automation</span></div></div>
+      <nav>
+        <button class="nav-item active" data-view="dashboard">Dashboard</button>
+        <button class="nav-item" data-view="new">New Automation</button>
+        <button class="nav-item" data-view="pdf">PDF Questions</button>
+        <button class="nav-item" data-view="news">JEE News</button>
+        <button class="nav-item" data-view="polls">Polls</button>
+        <button class="nav-item" data-view="formula">Formula Sheets</button>
+        <button class="nav-item" data-view="notes">Notes</button>
+        <button class="nav-item" data-view="executions">Executions</button>
+        <button class="nav-item" data-view="scheduler">Scheduler</button>
+        <button class="nav-item" data-view="settings">Settings</button>
+      </nav>
+      <div class="sidebar-footer"><span>Phase 2</span><small>PDF Questions live</small></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="mobileMenu" class="icon-button" aria-label="Menu">☰</button>
+        <div><h1 id="pageTitle">Dashboard</h1><p id="pageSubtitle">Private control plane for your JEE channel.</p></div>
+        <div class="topbar-actions"><span id="userBadge" class="user-badge">—</span><button id="logoutBtn" class="ghost-button">Logout</button></div>
+      </header>
+
+      <div id="notice" class="notice hidden"></div>
+
+      <section id="loginView" class="auth-view hidden">
+        <div class="auth-card">
+          <div class="brand large"><div class="brand-mark">J</div><div><strong>JEE AI</strong><span>Automation</span></div></div>
+          <h2>Private dashboard</h2>
+          <p>Sign in to control your education automations. Telegram is delivery-only.</p>
+          <form id="loginForm">
+            <label>Email<input id="loginEmail" type="email" autocomplete="username" required /></label>
+            <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required /></label>
+            <label class="check"><input id="rememberMe" type="checkbox" /> Remember me</label>
+            <button class="primary-button" type="submit">Sign in</button>
+          </form>
+        </div>
+      </section>
+
+      <section id="dashboardView" class="view hidden">
+        <div class="status-grid" id="statusGrid"></div>
+        <div class="metric-grid" id="metrics"></div>
+        <div class="section-heading"><div><h2>Automation branches</h2><p>Phase 1 activates routing only. Branch processors are added phase-by-phase.</p></div><button class="primary-button" data-view="new">New automation</button></div>
+        <div class="branch-grid" id="branchGrid"></div>
+        <div class="section-heading compact"><div><h2>Recent activity</h2><p>Your latest executions.</p></div><button class="ghost-button" data-view="executions">View all</button></div>
+        <div id="recentExecutions" class="execution-list"></div>
+      </section>
+
+      <section id="newView" class="view hidden">
+        <div class="new-grid">
+          <div class="panel hero-panel">
+            <div class="eyebrow">CONTROL PLANE</div>
+            <h2>Start a private automation</h2>
+            <p>Describe the job in plain language. Auto Detect uses the AI Router to choose exactly one of the five fixed branches.</p>
+            <form id="automationForm">
+              <label>Instruction<textarea id="instruction" rows="7" maxlength="12000" placeholder="Example: Take these PDFs, extract the JEE questions from Units and Measurements, check the extraction, and prepare the verified question set."></textarea></label>
+              <div class="form-grid">
+                <label>Topic<input id="topic" maxlength="300" placeholder="Optional" /></label>
+                <label>Chapter<input id="chapter" maxlength="300" placeholder="Optional" /></label>
+              </div>
+              <div class="form-grid">
+                <label>Branch<select id="branch"><option value="auto">Auto Detect</option><option value="pdf_questions">PDF Questions</option><option value="jee_news">JEE News</option><option value="polls">Polls</option><option value="formula_sheet">Formula Sheet</option><option value="notes">Notes</option></select></label>
+                <label>Requested count<input id="requestedCount" type="number" min="1" max="1000" placeholder="Optional" /></label>
+              </div>
+              <div class="check-row"><label class="check"><input id="publishTelegram" type="checkbox" /> Publish to Telegram</label><label class="check"><input id="createGoogleDoc" type="checkbox" /> Create Google Doc</label></div>
+              <div class="upload-drop" id="uploadDrop"><div class="upload-icon">↑</div><div><strong>Upload PDFs or images</strong><span>Multiple files supported. Files stay private on the server.</span></div><input id="filesInput" type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" hidden /></div>
+              <div id="fileList" class="file-list"></div>
+              <div class="button-row"><button type="button" id="previewRoute" class="ghost-button">Preview route</button><button type="submit" class="primary-button">Run now</button></div>
+            </form>
+          </div>
+          <div class="panel route-panel"><div class="eyebrow">ROUTER</div><h3>What the router returns</h3><pre id="routerPreview" class="code-preview">No route preview yet.</pre><div class="confidence-bar"><div id="confidenceFill" style="width:0%"></div></div><div id="routeMessage" class="muted">Upload files and/or enter an instruction, then preview.</div></div>
+        </div>
+      </section>
+
+
+      <section id="pdfView" class="view hidden">
+        <div class="section-heading">
+          <div><h2>PDF Questions</h2><p>Extract, independently verify, reconcile, audit, detect duplicates, and review before release.</p></div>
+          <button class="primary-button" id="pdfRunNew">New PDF run</button>
+        </div>
+        <div class="new-grid">
+          <div class="panel hero-panel">
+            <div class="eyebrow">PHASE 2</div>
+            <h2>Process JEE question PDFs</h2>
+            <p>Upload one or many PDFs. The worker performs two independent extraction passes and a third reconciliation pass against the original pages.</p>
+            <form id="pdfForm">
+              <label>Instruction<textarea id="pdfInstruction" rows="5" maxlength="12000" placeholder="Extract all Physics questions from these PDFs, keep page references, verify completeness, and flag anything uncertain."></textarea></label>
+              <div class="form-grid">
+                <label>Topic<input id="pdfTopic" maxlength="300" placeholder="Optional" /></label>
+                <label>Chapter<input id="pdfChapter" maxlength="300" placeholder="Optional" /></label>
+              </div>
+              <label>Requested question count<input id="pdfRequestedCount" type="number" min="1" max="1000" placeholder="Optional" /></label>
+              <div class="upload-drop" id="pdfUploadDrop"><div class="upload-icon">↑</div><div><strong>Upload PDF files</strong><span>Up to the configured MAX_PDF_COUNT and per-file size limit.</span></div><input id="pdfFilesInput" type="file" multiple accept="application/pdf" hidden /></div>
+              <div id="pdfFileList" class="file-list"></div>
+              <div class="button-row"><button type="submit" class="primary-button">Run PDF Questions</button></div>
+            </form>
+          </div>
+          <div class="panel">
+            <div class="eyebrow">RUN HISTORY</div>
+            <h3>PDF executions</h3>
+            <div id="pdfExecutionList" class="execution-list compact-list"></div>
+          </div>
+        </div>
+        <div id="pdfPreviewPanel" class="panel hidden" style="margin-top:20px">
+          <div class="section-heading compact"><div><h3 id="pdfPreviewTitle">PDF Preview</h3><p id="pdfPreviewSummary">—</p></div><div class="button-row"><button id="pdfFinalizeBtn" class="primary-button">Finalize</button></div></div>
+          <div id="pdfQuestionsList" class="question-list"></div>
+        </div>
+      </section>
+
+      <section id="executionsView" class="view hidden"><div class="section-heading"><div><h2>Executions</h2><p>Every automation request is persisted and processed outside the browser request.</p></div><button class="primary-button" data-view="new">New automation</button></div><div id="allExecutions" class="execution-list"></div></section>
+
+      <section id="placeholderView" class="view hidden"><div class="panel empty-panel"><div class="eyebrow">PHASE 1</div><h2 id="placeholderTitle">Branch</h2><p id="placeholderText">This branch is intentionally disabled until its phase is implemented. The foundation and router are live.</p><button class="primary-button" data-view="new">Use New Automation</button></div></section>
+    </main>
+  </div>
+
+  <div id="executionDrawer" class="drawer hidden"><div class="drawer-panel"><div class="drawer-header"><div><h2 id="drawerTitle">Execution</h2><p id="drawerStatus">—</p></div><button id="closeDrawer" class="icon-button">×</button></div><div class="progress"><div id="drawerProgress"></div></div><div id="drawerSteps" class="steps"></div><div id="drawerLogs" class="logs"></div></div></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

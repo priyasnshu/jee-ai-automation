@@ -1,0 +1,39 @@
+{
+  "name": "jee-ai-automation-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private JEE education AI automation dashboard — Phase 2 PDF Questions",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "server": "node src/server.js",
+    "worker": "node src/worker.js",
+    "test": "node --test",
+    "lint": "node scripts/lint.mjs",
+    "build": "node scripts/build.mjs",
+    "migrate": "node scripts/migrate.mjs",
+    "seed": "node scripts/seed.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "latest",
+    "bcryptjs": "latest",
+    "better-sqlite3": "latest",
+    "bullmq": "latest",
+    "cookie-parser": "latest",
+    "dotenv": "latest",
+    "express": "latest",
+    "express-rate-limit": "latest",
+    "helmet": "latest",
+    "ioredis": "latest",
+    "multer": "latest",
+    "nanoid": "latest",
+    "pino": "latest",
+    "pino-http": "latest",
+    "zod": "latest",
+    "pdfjs-dist": "6.4.299"
+  },
+  "devDependencies": {}
+}
