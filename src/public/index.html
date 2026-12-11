@@ -26,8 +26,15 @@
       <h1 id="loginTitle">Welcome back.</h1>
       <p>Sign in to continue to your JEE automation studio.</p>
       <form id="loginForm">
-        <label>Email address<input id="loginEmail" type="email" autocomplete="username" required /></label>
-        <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required /></label>
+        <label>Email address<input id="loginEmail" type="email" autocomplete="username" placeholder="you@example.com" required /></label>
+        <label>Password
+          <span class="password-field">
+            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+            <button id="togglePassword" class="password-toggle" type="button" aria-label="Show password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+            </button>
+          </span>
+        </label>
         <label class="check"><input id="rememberMe" type="checkbox" /> Keep me signed in</label>
         <button class="primary-button" type="submit">Sign in <span aria-hidden="true">→</span></button>
       </form>
@@ -113,7 +120,17 @@
               <div class="button-row"><button type="submit" class="primary-button">Start PDF processing →</button></div>
             </form>
           </div>
-          <aside class="panel"><div class="eyebrow">PROCESSING HISTORY</div><h3>PDF executions</h3><p class="muted">Select a run to inspect extracted questions, diagram reviews, and final audit.</p><div id="pdfExecutionList" class="execution-list compact-list"></div></aside>
+          <aside class="panel"><div class="eyebrow">PROCESSING HISTORY</div><h3>PDF executions</h3><p class="muted">Select a run to inspect extracted questions, diagram reviews, and final audit.</p><div id="pdfExecutionList" class="execution-list compact-list"></div>
+            <div id="pdfPipelineSafeguards" class="pipeline-safeguards hidden" aria-label="PDF pipeline safeguards">
+              <div class="safeguards-heading"><span>PIPELINE SAFEGUARDS</span><span class="safeguards-live"><i></i> READY</span></div>
+              <div class="safeguard-items">
+                <span><strong>30</strong> PDFs max</span>
+                <span><strong>2×</strong> AI verification</span>
+                <span><strong>≥90%</strong> diagram gate</span>
+                <span><strong>5-layer</strong> audit</span>
+              </div>
+            </div>
+          </aside>
         </div>
         <section id="pdfPreviewPanel" class="pdf-results hidden">
           <div class="results-header"><div><div class="eyebrow">EXECUTION REVIEW</div><h2 id="pdfPreviewTitle">PDF Preview</h2><p id="pdfPreviewSummary">—</p></div><div class="results-actions"><button id="pdfFinalizeBtn" class="ghost-button">Finalize</button></div></div>
