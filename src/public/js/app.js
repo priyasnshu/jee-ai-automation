@@ -30,7 +30,12 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 function toast(message, kind='') { const el=$('#notice'); el.textContent=message; el.className=`notice ${kind}`; clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.className='notice hidden',4200); }
 function formatDate(value){ if(!value)return '—'; const d=new Date(value.includes('Z')?value:`${value}Z`); return Number.isNaN(d.getTime())?value:d.toLocaleString(); }
 function formatBytes(bytes){ const value=Number(bytes)||0; if(value<1024)return `${value} B`; if(value<1024*1024)return `${(value/1024).toFixed(1)} KB`; return `${(value/1024/1024).toFixed(2)} MB`; }
-function renderAiSetupCallouts(){ const gemini=state.health?.gemini; const missing=Boolean(gemini&&(gemini.configured===false||gemini.status==='not_configured'))&&state.health?.status!=='error'; $$('[data-ai-setup-callout]').forEach(el=>el.classList.toggle('hidden',!missing)); }
+function aiSetupMissing(){
+  const health=state.health;if(!health||health.status==='error')return false;
+  const providers=[health.gemini,health.openai].filter(Boolean);
+  return providers.some(provider=>provider.configured===false||provider.status==='not_configured');
+}
+function renderAiSetupCallouts(){const missing=aiSetupMissing();$$('[data-ai-setup-callout]').forEach(el=>el.classList.toggle('hidden',!missing));$('#homeSetupBanner')?.classList.toggle('hidden',!missing);}
 function statusClass(ok){ return ok ? 'ok' : 'warn'; }
 
 function setAuthVisible(authenticated, authRequired = state.authRequired) {
@@ -71,7 +76,7 @@ function showView(name, { updateHash=true, resetScroll=true, executionId=null } 
   target.classList.remove('hidden');
   const [title,subtitle]=viewTitles[name]||viewTitles.dashboard;
   $('#pageTitle').textContent=({dashboard:'Home',pdf:'Create',executions:'Runs',health:'Settings'})[name]||title;
-  $('#pageSubtitle').textContent=subtitle;
+  $('#pageSubtitle').textContent=subtitle;$('#pageSubtitle').classList.toggle('hidden',name==='dashboard');
   const activeView=name==='new'?'pdf':name;
   $$('[data-view]').forEach(button=>{
     const active=button.dataset.view===activeView;
@@ -102,7 +107,7 @@ function handleHashChange() {
 }
 
 async function refreshHealth(){ try{ state.health=await api.health(); renderStatus(); renderAiSetupCallouts(); } catch(e){ state.health={status:'error',database:{ok:false},redis:{ok:false},gemini:{configured:false},telegram:{ok:false},google:{ok:false},worker:{ok:false}}; renderStatus(); renderAiSetupCallouts(); } }
-async function refreshExecutions(){ try{ const data=await api.executions(); state.executions=data.executions; renderExecutions(); }catch(e){ console.error(e); } }
+async function refreshExecutions(){ try{ const data=await api.executions(); state.executions=Array.isArray(data.executions)?data.executions:[]; renderExecutions(); if(!$('#dashboardView').classList.contains('hidden'))renderDashboard(); }catch(e){ console.error(e); } }
 
 function formatStatusLabel(value){
   const raw=String(value || 'unknown').trim().toLowerCase();
@@ -111,45 +116,26 @@ function formatStatusLabel(value){
 }
 
 function renderStatus(){
-  const h=state.health||{};
-  const items=[
-    ['Database',h.database],['Redis',h.redis],['Gemini',h.gemini],['Telegram',h.telegram],['Google',h.google],['Worker',h.worker]
-  ];
-  const html=items.map(([name,s])=>`<div class="status-card"><h4>${escapeHtml(name)}</h4><div class="status"><span class="dot ${s?.ok?'ok':s?.configured?'ok':'warn'}"></span>${escapeHtml(formatStatusLabel(s?.status || (s?.configured ? 'configured' : 'unknown')))}</div></div>`).join('');
-  $('#statusGrid').innerHTML=html; $('#healthGrid').innerHTML=html;
+  const h=state.health||{};const items=[['Database',h.database],['Redis',h.redis],['Gemini',h.gemini],['Telegram',h.telegram],['Google',h.google],['Worker',h.worker]];
+  const html=items.map(([name,s])=>'<div class="status-card"><h4>'+escapeHtml(name)+'</h4><div class="status"><span class="dot '+(s?.ok||s?.configured?'ok':'warn')+'"></span>'+escapeHtml(formatStatusLabel(s?.status||(s?.configured?'configured':'unknown')))+'</div></div>').join('');
+  $('#statusGrid').innerHTML=html;$('#healthGrid').innerHTML=html;
+  const ready=items.filter(([,service])=>Boolean(service?.ok||service?.configured)).length;const allReady=ready===items.length;
+  $('#homeStatusStrip').innerHTML='<span class="home-status-dot '+(allReady?'ok':'warn')+'" aria-hidden="true"></span><span class="home-status-copy">'+ready+' of 6 services ready</span><a href="#settings">View <span aria-hidden="true">→</span></a>';
 }
-
+function relativeTime(value){if(!value)return 'Recently';const date=new Date(String(value).includes('Z')?value:value+'Z');if(Number.isNaN(date.getTime()))return 'Recently';const seconds=Math.max(0,Math.floor((Date.now()-date.getTime())/1000));if(seconds<60)return 'Just now';if(seconds<3600)return Math.floor(seconds/60)+'m ago';if(seconds<86400)return Math.floor(seconds/3600)+'h ago';if(seconds<604800)return Math.floor(seconds/86400)+'d ago';return date.toLocaleDateString(undefined,{month:'short',day:'numeric'});}
+function friendlyRunStatus(status){const value=String(status||'').toLowerCase();if(['completed','complete','success','succeeded'].includes(value))return ['Ready','success'];if(['queued','running','processing','pending'].includes(value))return ['Running','info'];if(['waiting_review','needs_review','review_required'].includes(value))return ['Needs review','warning'];return ['Failed','danger'];}
 function renderDashboard(){
-  renderStatus();
-  renderAiSetupCallouts();
-  const all=state.executions||[];
-  const success=all.filter(x=>x.status==='completed').length;
-  const failed=all.filter(x=>x.status==='failed').length;
-  const queued=all.filter(x=>['queued','running'].includes(x.status)).length;
-  const scheduled=all.filter(x=>x.scheduled_for).length;
-  $('#metrics').innerHTML=[['Executions',all.length],['Completed',success],['Failed',failed],['Active',queued],['Scheduled',scheduled]].slice(0,4).map(([label,val])=>`<div class="metric-card"><div class="value">${val}</div><div class="label">${label}</div></div>`).join('');
-  $('#branchGrid').innerHTML=`
-    <article class="branch-card studio-card">
-      <div class="studio-card-head"><span class="studio-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5A1.5 1.5 0 0 1 7.5 3.5Z"/><path d="M14 3.5V8h4M9 12h6M9 15.5h6"/></svg></span><span class="studio-state"><i></i> LIVE</span></div>
-      <h3>PDF Studio</h3><p>30-PDF batching with dual-provider extraction, reconciliation, diagram review, and release-ready question sets.</p>
-      <div class="branch-foot"><span class="tag">Phase 3 · Production</span><button class="primary-button" data-view="pdf">Launch Studio <span aria-hidden="true">→</span></button></div>
-    </article>
-    <article class="branch-card studio-card">
-      <div class="studio-card-head"><span class="studio-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2.8 2.3 6.9 6.9 2.3-6.9 2.3-2.3 6.9-2.3-6.9-6.9-2.3 6.9-2.3L12 2.8Z"/><path d="m18.5 3 .6 1.9L21 5.5l-1.9.6-.6 1.9L17.9 6l-1.9-.6 1.9-.6.6-1.8Z"/></svg></span><span class="studio-state"><i></i> ACTIVE</span></div>
-      <h3>7-Engine Diagram Lab</h3><p>GeoGebra, Desmos, CircuitLab, PhET, Inkscape, MolView, and ChemSketch with a ≥90% vision approval gate.</p>
-      <div class="branch-foot"><span class="tag">7 engines · Vision QA</span><span class="tag">≥90% gate</span></div>
-    </article>
-    <article class="branch-card studio-card">
-      <div class="studio-card-head"><span class="studio-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3.5h9l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V5A1.5 1.5 0 0 1 6.5 3.5Z"/><path d="M14 3.5V9h5M8 13h8M8 16.5h5"/><path d="m15.5 18 1.5 1.5 3-3"/></svg></span><span class="studio-state"><i></i> ACTIVE</span></div>
-      <h3>5-Layer PDF Audit &amp; Compiler</h3><p>Unified PDF 1.4 and Chromium output with structural, content, visual, diagram, and completion-gate QA.</p>
-      <div class="branch-foot"><span class="tag">PDF 1.4 · Chromium</span><span class="tag">End-to-end QA</span></div>
-    </article>`;
-  renderRecent();
-}
-
-function renderRecent(){
-  const rows=(state.executions||[]).slice(0,8);
-  $('#recentExecutions').innerHTML=rows.length?rows.map(executionRow).join(''):`<div class="panel empty-panel" style="margin:0;max-width:none"><p>No executions yet. Start from New Automation.</p></div>`;
+  const hour=new Date().getHours();$('#homeGreeting').textContent=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening';
+  renderStatus();renderAiSetupCallouts();const all=state.executions||[];
+  const success=all.filter(x=>x.status==='completed').length,failed=all.filter(x=>x.status==='failed').length,active=all.filter(x=>['queued','running','processing'].includes(String(x.status||'').toLowerCase())).length;
+  const hasRuns=all.length>0;$('#metrics').classList.toggle('hidden',!hasRuns);
+  $('#metrics').innerHTML=hasRuns?[['Runs',all.length],['Ready',success],['Failed',failed],['Active',active]].map(([label,value])=>'<div class="metric-card"><div class="value">'+value+'</div><div class="label">'+label+'</div></div>').join(''):'';
+  const rows=all.slice(0,5);
+  $('#recentExecutions').innerHTML=rows.length?rows.map(ex=>{
+    const status=friendlyRunStatus(ex.status),subject=ex.subject||ex.topic||ex.chapter||String(ex.branch||'').replaceAll('_',' '),count=ex.question_count??ex.total_questions??ex.summary?.total??ex.summary?.question_count;
+    const meta=[subject,count!==undefined&&count!==null?count+' questions':null,relativeTime(ex.created_at)].filter(Boolean);
+    return '<button class="home-run-row" type="button" data-execution-id="'+escapeHtml(ex.id)+'"><span class="home-run-main"><strong>'+escapeHtml(ex.topic||ex.chapter||ex.instruction||'Question set')+'</strong><span class="home-run-meta">'+meta.map(item=>'<span>'+escapeHtml(item)+'</span>').join('<i aria-hidden="true">·</i>')+'</span></span><span class="status-pill '+status[1]+'">'+status[0]+'</span><span class="home-run-arrow" aria-hidden="true">→</span></button>';
+  }).join(''):'<div class="home-empty-state"><span class="home-empty-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M14 7h14l8 8v25H14a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4Z"/><path d="M28 7v9h8M17 25h16M17 31h11"/></svg></span><p>Your recent question sets will appear here once you run your first PDF.</p><button class="ghost-button" type="button" data-view="pdf">Create question set <span aria-hidden="true">→</span></button></div>';
 }
 function renderExecutions(){ renderPdfExecutions(); $('#allExecutions').innerHTML=(state.executions||[]).length?(state.executions||[]).map(executionRow).join(''):`<div class="panel empty-panel" style="margin:0;max-width:none"><p>No executions yet.</p></div>`; }
 function executionRow(ex){ return `<button class="execution-item" data-execution-id="${ex.id}"><div><div class="execution-title">${escapeHtml(ex.instruction)}</div><div class="execution-meta">${ex.branch||'routing pending'} · ${formatDate(ex.created_at)}</div></div><div><span class="status-pill">${ex.status}</span></div></button>`; }
