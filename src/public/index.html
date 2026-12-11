@@ -117,7 +117,7 @@
         </div>
         <section id="pdfPreviewPanel" class="pdf-results hidden">
           <div class="results-header"><div><div class="eyebrow">EXECUTION REVIEW</div><h2 id="pdfPreviewTitle">PDF Preview</h2><p id="pdfPreviewSummary">—</p></div><div class="results-actions"><button id="pdfFinalizeBtn" class="ghost-button">Finalize</button></div></div>
-          <div id="pdfAuditPanel" class="panel audit-panel"></div>
+          <div id="pdfAuditPanel" class="panel audit-panel"><a id="compiledPdfBtn" class="primary-button audit-download hidden" href="#" target="_blank" rel="noopener">↓ Download compiled PDF</a></div>
           <div class="question-toolbar"><div><h3>Extracted questions</h3><p class="muted">Search and filter the current execution.</p></div><input id="pdfQuestionSearch" type="search" placeholder="Search questions, source, or ID…" aria-label="Search extracted questions" /></div>
           <div class="filter-tabs" role="tablist" aria-label="Question status filters">
             <button class="filter-tab active" data-pdf-filter="all" role="tab" aria-selected="true">All</button><button class="filter-tab" data-pdf-filter="verified" role="tab" aria-selected="false">Verified</button><button class="filter-tab" data-pdf-filter="needs_review" role="tab" aria-selected="false">Needs Review</button><button class="filter-tab" data-pdf-filter="rejected" role="tab" aria-selected="false">Rejected</button><button class="filter-tab" data-pdf-filter="diagrams" role="tab" aria-selected="false">Diagrams</button>
