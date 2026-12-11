@@ -206,7 +206,7 @@ $('#previewRoute').addEventListener('click',handlePreview);
 $('#automationForm').addEventListener('submit',handleRun);
 
 
-$('#pdfUploadDrop').addEventListener('click',e=>{if(!e.target.closest('[data-pdf-remove]'))$('#pdfFilesInput').click();});
+$('#pdfUploadDrop').addEventListener('click',e=>{if(e.target===e.currentTarget||e.target.closest('.drop-copy,.upload-icon,.file-counter'))$('#pdfFilesInput').click();});
 $('#pdfUploadDrop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#pdfFilesInput').click();}});
 $('#pdfFilesInput').addEventListener('change',e=>handlePdfFiles(e.target.files));
 for(const eventName of ['dragenter','dragover'])$('#pdfUploadDrop').addEventListener(eventName,e=>{e.preventDefault();$('#pdfUploadDrop').classList.add('drag-over');});
