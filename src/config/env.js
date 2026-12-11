@@ -3,12 +3,13 @@ import { z } from 'zod';
 const boolString = z.enum(['true', 'false']).transform(v => v === 'true');
 const num = (fallback) => z.coerce.number().int().positive().default(fallback);
 const schema = z.object({
+ AUTH_REQUIRED: boolString.default('false'),
  NODE_ENV: z.enum(['development','test','production']).default('development'),
  PORT: num(3000), HOST: z.string().default('0.0.0.0'),
  DATABASE_URL: z.string().min(1).default('./storage/app.sqlite'),
  REDIS_URL: z.string().url().default('redis://127.0.0.1:6379'),
  SESSION_SECRET: z.string().min(32), SESSION_TTL_HOURS: num(12), REMEMBER_ME_TTL_DAYS: num(30),
- ADMIN_EMAIL: z.string().email(), ADMIN_PASSWORD: z.string().min(12),
+ ADMIN_EMAIL: z.string().email(), ADMIN_PASSWORD: z.string().optional().default(''),
  GEMINI_API_KEY: z.string().optional().default(''), GEMINI_MODEL: z.string().optional().default(''),
  GEMINI_VISION_MODEL: z.string().optional().default(''),
  SECONDARY_VERIFIER_PROVIDER: z.enum(['openai','gemini','none']).default('openai'),
@@ -29,6 +30,10 @@ const schema = z.object({
  MOCK_EXTERNAL_SERVICES: boolString.default('true'),
  LOG_LEVEL: z.enum(['fatal','error','warn','info','debug','trace']).default('info'),
  TRUST_PROXY: z.coerce.number().int().min(0).default(0)
+}).superRefine((value, ctx) => {
+ if (value.AUTH_REQUIRED && value.ADMIN_PASSWORD.length < 12) {
+  ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['ADMIN_PASSWORD'], message: 'ADMIN_PASSWORD must be at least 12 characters when AUTH_REQUIRED is true.' });
+ }
 });
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {
