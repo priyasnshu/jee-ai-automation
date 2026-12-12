@@ -4,7 +4,6 @@ import { execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFileSync } from 'node:fs';
 import { sanitizeSvg } from './diagram.router.js';
-import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { isDarkChalkboard, cleanChalkboardRgba, computeEdgeOverlapScore } from './chalkboard-clean.js';
 import { selectDiagramCandidateV2 } from './diagram.score.js';
@@ -24,7 +23,7 @@ function normalizeBox(box) {
 }
 function parsePageSize(output, pageNumber) {
   const escaped = String(pageNumber).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = output.match(new RegExp('Page\\s+' + escaped + '\\s+size:\\s+([0-9.]+)\s+x\\s+([0-9.]+)\s+pts', 'i')) ||
+  const match = output.match(new RegExp('Page\\s+' + escaped + '\\s+size:\\s+([0-9.]+)\\s+x\\s+([0-9.]+)\\s+pts', 'i')) ||
     output.match(/Page size:\s+([0-9.]+)\s+x\s+([0-9.]+)\s+pts/i);
   if (!match) throw new Error('Could not read PDF page dimensions from pdfinfo output.');
   return { width: Number(match[1]), height: Number(match[2]) };
