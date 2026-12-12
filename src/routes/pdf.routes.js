@@ -1,9 +1,12 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { requireAuth, requireCsrf } from '../middleware/auth.js';
-import { pdfExecutions, processPdf, pdfExecution, updateQuestion, approveQuestion, rejectQuestion, finalizePdfExecution, regenerateQuestionEndpoint, downloadDiagram, compiledPdfDownload, pdfAuditDetails, diagramReviews } from '../controllers/automation.controller.js';
+import { pdfExecutions, processPdf, pdfExecution, updateQuestion, approveQuestion, rejectQuestion, finalizePdfExecution, regenerateQuestionEndpoint, downloadDiagram, compiledPdfDownload, pdfAuditDetails, diagramReviews, pdfEstimate } from '../controllers/automation.controller.js';
 
 const router = Router();
+const estimateLimiter = rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'rate_limited',message:'Too many PDF estimate requests.'}});
 router.get('/executions', requireAuth, pdfExecutions);
+router.post('/estimate', requireAuth, requireCsrf, estimateLimiter, pdfEstimate);
 router.post('/process', requireAuth, requireCsrf, processPdf);
 router.get('/executions/:id', requireAuth, pdfExecution);
 router.get('/executions/:id/compiled-pdf', requireAuth, compiledPdfDownload);
