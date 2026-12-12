@@ -1385,3 +1385,17 @@ button, [role="button"], [role="tab"], [role="switch"], [role="checkbox"],
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Final content floors for secondary Run/Review metadata and Settings labels. */
+.runs-view small, .runs-view .eyebrow, .runs-view .muted,
+.run-detail-view small, .run-detail-view .eyebrow, .run-detail-view .muted,
+.settings-view small, .settings-view .eyebrow, .settings-view .muted,
+.runs-view .status-pill, .run-detail-view .status-pill,
+.settings-view .status-pill {
+  font-size: 13px;
+}
+.run-breadcrumbs, .run-detail-heading p,
+.run-sticky-actions > *, .admin-setup-content code {
+  font-size: 13px;
+}
