@@ -71,3 +71,16 @@ test('56-page estimator computes seven batches and detects insufficient daily qu
  assert.equal(estimate.requiresMultiDay,true,'no configured key capacity must require multi-day scheduling');
  assert.equal(estimate.recommendedSlowMode,true);
 });
+
+test('canonical question persistence is transactional and idempotent on resume',async()=>{
+ const {persistCanonicalQuestions}=await import('../src/services/questions/processing.js');
+ const question={fileId,fileName:'fixture.pdf',external_number:'1',page_start:1,page_end:1,
+  question_text:'Calculate the acceleration of a body.',options:[],answer:null,confidence:0.9,
+  needs_diagram_hint:false,subject:'physics',question_type:'numerical',subquestions:[],
+  solution_text:null,latex_text:null,batchKey:'batch-1'};
+ const first=await persistCanonicalQuestions({executionId,questions:[question],topic:'Mechanics',chapter:'Kinematics'});
+ const second=await persistCanonicalQuestions({executionId,questions:[question],topic:'Mechanics',chapter:'Kinematics'});
+ assert.equal(first.length,1);assert.equal(second.length,1);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM questions WHERE execution_id=?').get(executionId).n,1);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM question_versions WHERE question_id=?').get(first[0].id).n,1);
+});
