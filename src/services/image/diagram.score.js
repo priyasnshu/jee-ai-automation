@@ -27,10 +27,10 @@ export function deriveRequiredDiagramLabels(stemText = '', explicitLabels = []) 
   if (!Array.isArray(explicitLabels)) throw new TypeError('explicitLabels must be an array.');
   const source = String(stemText ?? '');
   const labels = [...explicitLabels.map(value => String(typeof value === 'object' ? value.text ?? value.label ?? '' : value).trim()).filter(Boolean)];
-  for (const match of source.matchAll(/(?:∠|\\bangle\\s+)([A-Z]{2,3})/gi)) labels.push('∠' + match[1].toUpperCase());
-  for (const match of source.matchAll(/\\b[A-Za-z]\\s*=\\s*[-+]?\\d+(?:\\.\\d+)?/g)) labels.push(match[0].replace(/\\s+/g, ''));
-  for (const match of source.matchAll(/\\b\\d+(?:\\.\\d+)?\\s*(?:°|deg)\\b/gi)) labels.push(match[0].replace(/\\s+/g, ''));
-  for (const match of source.matchAll(/\\b(?:smooth|rough|frictionless)\\b/gi)) labels.push(match[0]);
+  for (const match of source.matchAll(/(?:∠|\bangle\s+)([A-Z]{2,3})/gi)) labels.push('∠' + match[1].toUpperCase());
+  for (const match of source.matchAll(/\b[A-Za-z]\s*=\s*[-+]?\d+(?:\.\d+)?/g)) labels.push(match[0].replace(/\s+/g, ''));
+  for (const match of source.matchAll(/\b\d+(?:\.\d+)?\s*(?:°|deg)(?=\s|$|[,.;])/gi)) labels.push(match[0].replace(/\s+/g, ''));
+  for (const match of source.matchAll(/\b(?:smooth|rough|frictionless)\b/gi)) labels.push(match[0]);
   const seen = new Set();
   return labels.filter(label => {
     const key = normalizeDiagramLabel(label);
