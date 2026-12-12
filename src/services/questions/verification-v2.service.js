@@ -29,7 +29,8 @@ export function verifyQuestion(input={},options={}){
  const signals={s1:s1.score,s2:deterministic.equivalent?1:(teacherComparison.equivalent===true?.85:(input.independentSolve?.25:0)),s3:unit.compatible===null?null:(unit.compatible?1:0),s4:latex.score,s5,s6};
  const weights=verificationWeights({requiresFigure:figure,weights:options.weights||env.VERIFICATION_WEIGHTS||{}});
  const keys=figure?['s1','s2','s4','s5','s6']:['s1','s2','s4','s5'];
- let score=keys.reduce((sum,key)=>sum+(signals[key]??0)*(weights[key]??0),0);\n if(unit.compatible===false)score*=0.75;
+ let score=keys.reduce((sum,key)=>sum+(signals[key]??0)*(weights[key]??0),0);
+ if(unit.compatible===false)score*=0.75;
  const independenceLevel=options.independenceLevel||input.independenceLevel||'strong',weakCapApplied=independenceLevel==='weak'&&!deterministic.equivalent;
  if(weakCapApplied)score=Math.min(score,.89);
  const threshold=options.threshold??env.VERIFICATION_THRESHOLD??.9;
