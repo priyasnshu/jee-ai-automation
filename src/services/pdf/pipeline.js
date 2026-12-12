@@ -234,9 +234,9 @@ async function processPdfQuestionsExecutionInternal({executionId}){
       modelsUsed,
       compileFn:async({draftWatermark,round,finalWatermarked})=>{
         const suffix=finalWatermarked?'release-final':'release-r'+round;
-        const main=await compileUnifiedPdf({executionId,includeAnswerKey:true,questionStatuses:['verified'],draftWatermark,title:'JEE Verified Question Paper',artifactSuffix:suffix});
-        const answerKey=await compileUnifiedPdf({executionId,includeAnswerKey:true,answerKeyOnly:true,questionStatuses:['verified'],draftWatermark,title:'Verified Answer Key',artifactSuffix:'answer-key-'+round});
         const appendix=await compileUnifiedPdf({executionId,includeAnswerKey:false,questionStatuses:['needs_review','source_error_suspected'],draftWatermark:false,title:'Needs Review Appendix',artifactSuffix:'needs-review-r'+round});
+        const answerKey=await compileUnifiedPdf({executionId,includeAnswerKey:true,answerKeyOnly:true,questionStatuses:['verified'],draftWatermark,title:'Verified Answer Key',artifactSuffix:'answer-key-'+round});
+        const main=await compileUnifiedPdf({executionId,includeAnswerKey:true,questionStatuses:['verified'],draftWatermark,title:'JEE Verified Question Paper',artifactSuffix:suffix});
         return {...main,questions:loadQuestions(),census,needsReviewPdfPath:appendix.pdfPath,answerKeyPath:answerKey.pdfPath};
       },
       auditFn:async({compiled:artifact})=>auditCompiledPdf({executionId,compiledPdfId:artifact.id}),
