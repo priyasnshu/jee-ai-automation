@@ -41,11 +41,18 @@ function parseRubric(result) {
   }));
 }
 function critiqueFrom(result) { return String(result?.critique ?? result?.summary ?? '').slice(0, 8000); }
+function parseLabelArray(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') { try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : []; } catch { return []; } }
+  return [];
+}
 
 export async function generateDiagram({ executionId, question, diagramType, reason, requiredLabels = [], sourceSlideImagePath } = {}) {
   if (!executionId || !question?.id || typeof question.question_text !== 'string') throw new TypeError('executionId and a persisted question are required.');
   if (!Array.isArray(requiredLabels)) throw new TypeError('requiredLabels must be an array.');
   const diagramRequiredLabels = deriveRequiredDiagramLabels(question.question_text, requiredLabels);
+  const ocrLabels = parseLabelArray(question.ocr_labels ?? question.ocr_labels_json);
+  const cleanedOcrLabels = parseLabelArray(question.cleaned_ocr_labels ?? question.cleaned_ocr_labels_json);
   const engine = routeDiagramEngine({ diagramType, questionText: question.question_text });
   const id = internalId('diagram');
   const dir = path.resolve(process.cwd(), 'storage/diagrams');
@@ -113,8 +120,8 @@ export async function generateDiagram({ executionId, question, diagramType, reas
       pageNumber: Number(question.source_page || 1),
       figureRef,
       requiredLabels: diagramRequiredLabels,
-      ocrLabels: question.ocr_labels ?? [],
-      cleanedOcrLabels: question.cleaned_ocr_labels,
+      ocrLabels,
+      cleanedOcrLabels,
       stemText: question.question_text,
       rubric: final.rubric,
       svgMarkup: final.svg,
@@ -128,7 +135,7 @@ export async function generateDiagram({ executionId, question, diagramType, reas
     diagramV2 = evaluateDiagramGateV2({
       rubric: final.rubric,
       requiredLabels: diagramRequiredLabels,
-      ocrLabels: question.ocr_labels ?? [],
+      ocrLabels,
       stemText: question.question_text,
       renderMode: 'svg_redraw',
       edgeOverlapScore: question.diagram_edge_overlap_score ?? null,
@@ -141,7 +148,7 @@ export async function generateDiagram({ executionId, question, diagramType, reas
     .run(filePath, filePath, engine, json(final.spec), json(final.toolExport), final.score.weighted, approvalStatus, final.attempt,
       final.reviewer.provider, final.reviewer.model, String(reason ?? ''), renderMode,
       figureRef?.box_2d ? json(figureRef.box_2d) : null, diagramV2.cropPath ?? null, diagramV2.cleanedCropPath ?? null,
-      json(question.ocr_labels ?? []), diagramV2.edgeOverlapScore ?? null, json(diagramV2.labelLossFlags ?? []), id);
+      json(ocrLabels), diagramV2.edgeOverlapScore ?? null, json(diagramV2.labelLossFlags ?? []), id);
   db.prepare(`UPDATE questions SET diagram_engine=?,diagram_spec_json=?,diagram_approval_score=?,status=CASE WHEN ?='approved' THEN status ELSE 'needs_review' END,updated_at=CURRENT_TIMESTAMP WHERE id=?`)
     .run(engine, json(final.spec), final.score.weighted, approvalStatus, question.id);
   const renderModeLabel = ({ faithful_crop: 'Faithful crop', cleaned_crop: 'Cleaned crop', svg_redraw: 'Redrawn SVG' })[renderMode];
