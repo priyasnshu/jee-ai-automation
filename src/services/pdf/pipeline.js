@@ -18,6 +18,7 @@ import { runExtractionV2 } from './extraction-v2.service.js';
 import { runSecondaryVerification } from '../ai/verifier.service.js';
 import { verifyQuestion, applyVerificationResult } from '../questions/verification-v2.service.js';
 import { dedupeQuestionsV2 } from '../questions/dedupe-v2.js';
+import { runReleaseLoop, computeReleaseMetrics } from './release-controller.service.js';
 
 const STEP_COUNT = 13;
 function absoluteFilePath(row) { return path.resolve(process.cwd(), row.relative_path); }
@@ -218,25 +219,62 @@ async function processPdfQuestionsExecutionInternal({executionId}){
     }catch(error){unavailable.push({questionId:question.id,error:error.message});db.prepare("UPDATE questions SET status='needs_review',updated_at=CURRENT_TIMESTAMP WHERE id=?").run(question.id);}}
     return {metadata:{generated,unavailable,approvalThreshold:env.DIAGRAM_APPROVAL_THRESHOLD}};
   });
-  let compiled=null;let compileError=null;
-  await runStep(executionId,11,'pdf','unified_pdf_compilation',async()=>{
+  let releaseResult=null;
+  await runStep(executionId,11,'pdf','release_controller_rounds',async()=>{
     if(!env.ENABLE_PDF_COMPILATION)return {metadata:{enabled:false,skipped:true}};
-    try{compiled=await compileUnifiedPdf({executionId,includeAnswerKey:true});return {metadata:{compiledPdfId:compiled.id,questionCount:compiled.questionCount,diagramCount:compiled.diagramCount,renderer:compiled.renderer,sha256:compiled.sha256}};}
-    catch(error){compileError=error.message;recordEvent(executionId,'pdf.compilation_failed',{error:compileError});return {metadata:{compiled:false,error:compileError}};}
+    const loadQuestions=()=>db.prepare('SELECT * FROM questions WHERE execution_id=? ORDER BY rowid ASC').all(executionId);
+    const census={expectedCount:aggregate.canonical.length};
+    const initialQuestions=loadQuestions();
+    const quarantinedIds=initialQuestions.filter(q=>['needs_review','source_error_suspected'].includes(q.status)).map(q=>q.id);
+    const sourceErrorNotes=initialQuestions.filter(q=>q.status==='source_error_suspected'&&q.source_error_note).map(q=>({questionId:q.id,note:q.source_error_note}));
+    const modelsUsed=[...new Set([model,env.GEMINI_VISION_MODEL,env.SECONDARY_VERIFIER_PROVIDER].filter(Boolean))];
+    releaseResult=await runReleaseLoop({
+      executionId,questions:initialQuestions,census,quarantinedIds,sourceErrorNotes,
+      independenceLevel:initialQuestions.some(q=>q.independence_level==='weak')?'mixed':'strong',
+      modelsUsed,
+      compileFn:async({draftWatermark,round,finalWatermarked})=>{
+        const suffix=finalWatermarked?'release-final':'release-r'+round;
+        const main=await compileUnifiedPdf({executionId,includeAnswerKey:true,questionStatuses:['verified'],draftWatermark,title:'JEE Verified Question Paper',artifactSuffix:suffix});
+        const answerKey=await compileUnifiedPdf({executionId,includeAnswerKey:true,answerKeyOnly:true,questionStatuses:['verified'],draftWatermark,title:'Verified Answer Key',artifactSuffix:'answer-key-'+round});
+        const appendix=await compileUnifiedPdf({executionId,includeAnswerKey:false,questionStatuses:['needs_review','source_error_suspected'],draftWatermark:false,title:'Needs Review Appendix',artifactSuffix:'needs-review-r'+round});
+        return {...main,questions:loadQuestions(),census,needsReviewPdfPath:appendix.pdfPath,answerKeyPath:answerKey.pdfPath};
+      },
+      auditFn:async({compiled:artifact})=>auditCompiledPdf({executionId,compiledPdfId:artifact.id}),
+      repairFn:async({failingMetrics,questions:current,audit})=>{
+        const actionable=new Set(failingMetrics.filter(metric=>['transcription_agreement','solution_agreement'].includes(metric)));
+        if(!actionable.size)return {noOp:true,reason:'No targeted repair strategy is available for the remaining failed metrics.'};
+        const targets=current.filter(q=>q.status!=='verified'||
+          (actionable.has('transcription_agreement')&&Number(safeJsonParse(q.verification_signals_json,{}).s1??0)<env.RELEASE_THRESHOLD)||
+          (actionable.has('solution_agreement')&&Number(safeJsonParse(q.verification_signals_json,{}).s2??0)<env.RELEASE_THRESHOLD)).slice(0,12);
+        if(!targets.length)return {noOp:true,reason:'No eligible question units matched the failing verification metrics.'};
+        for(const question of targets){
+          const page=db.prepare('SELECT image_path FROM pdf_pages WHERE file_id=? AND page_number=?').get(question.source_file_id,question.source_page_start??question.source_page);
+          if(!page?.image_path)continue;
+          const prompt='Independently re-transcribe and solve this question from the source image only. Do not use the teacher answer or previous solution. Return JSON with blind_transcription, independent_answer, recomputed_expression, expected_unit, actual_unit, quantity_type. Use null when uncertain.\nQUESTION:\n'+(question.statement_plain??question.question_text);
+          try{
+            const independent=await runSecondaryVerification({prompt,imagePaths:[page.image_path]});
+            const result=verifyQuestion({primaryTranscription:question.statement_plain??question.question_text,blindTranscription:independent.result?.blind_transcription,independentSolve:independent.result?.independent_answer,recomputedAnswer:independent.result?.recomputed_expression,teacherAnswer:question.teacher_answer??question.answer??question.solved_answer,expectedUnit:independent.result?.expected_unit,actualUnit:independent.result?.actual_unit,quantityType:independent.result?.quantity_type,statementLatex:question.statement_latex??question.latex_text??'',optionsLatex:safeJsonParse(question.options_json,[]),teacherSolutionLatex:question.teacher_solution_latex??'',census:{complete:!String(question.flags_json??'').includes('census_mismatch')},requiresFigure:Boolean(question.needs_diagram),figureRefs:safeJsonParse(question.figure_refs_json,[]),diagramScore:question.diagram_approval_score??0},{independenceLevel:independent.provider==='openai'?'strong':'weak'});
+            applyVerificationResult(db,question.id,result);
+          }catch(error){recordEvent(executionId,'release.targeted_repair_failed',{questionId:question.id,error:error.message});}
+        }
+        const updated=loadQuestions();
+        return {questions:updated,modelsUsed:[env.SECONDARY_VERIFIER_PROVIDER],metrics:computeReleaseMetrics({questions:updated,census,audit,threshold:env.RELEASE_THRESHOLD})};
+      }
+    });
+    return {metadata:{status:releaseResult.status,roundsRun:releaseResult.roundsRun,draftWatermark:releaseResult.draftWatermark,metrics:releaseResult.metrics,reportPath:releaseResult.reportPath,certificatePath:releaseResult.certificatePath}};
   });
-  let audit=null;let auditError=null;
-  await runStep(executionId,12,'pdf','five_layer_pdf_audit',async()=>{
-    if(!compiled)return {metadata:{skipped:true,reason:compileError||'Compilation disabled or unavailable.'}};
-    try{audit=await auditCompiledPdf({executionId,compiledPdfId:compiled.id});return {metadata:{auditId:audit.id,status:audit.status,completionGatePassed:audit.completion_gate_passed,layers:audit.layers}};}
-    catch(error){auditError=error.message;recordEvent(executionId,'pdf.audit_failed',{compiledPdfId:compiled.id,error:auditError});return {metadata:{audit:false,error:auditError}};}
+  await runStep(executionId,12,'pdf','release_artifact_validation',async()=>{
+    if(!releaseResult)return {metadata:{skipped:true,reason:'Release controller unavailable.'}};
+    if(!releaseResult.compiled?.pdfPath)throw new Error('RELEASE_COMPILED_PDF_MISSING');
+    return {metadata:{compiledPdfId:releaseResult.compiled.id,questionCount:releaseResult.compiled.questionCount,needsReviewPdfPath:releaseResult.needsReviewPdfPath,answerKeyPath:releaseResult.answerKeyPath}};
   });
-  await runStep(executionId,13,'pdf','strict_completion_gate',async()=>{
-    const summary=db.prepare(`SELECT COUNT(*) total,SUM(status='needs_review') needs_review,SUM(status='rejected') rejected FROM questions WHERE execution_id=?`).get(executionId);
+  await runStep(executionId,13,'pdf','release_completion_gate',async()=>{
+    const summary=db.prepare(`SELECT COUNT(*) total,SUM(status='needs_review') needs_review,SUM(status='source_error_suspected') source_errors,SUM(status='rejected') rejected FROM questions WHERE execution_id=?`).get(executionId);
     const fileFailures=db.prepare("SELECT COUNT(*) total FROM uploaded_files WHERE execution_id=? AND extraction_status IN ('failed','partial','ocr_required')").get(executionId).total;
-    const gatePassed=Boolean(audit?.completion_gate_passed)&&summary.total>0&&summary.needs_review===0&&summary.rejected===0&&fileFailures===0;
-    const status=gatePassed?'completed':'waiting_review';updateExecutionStatus(executionId,status,{progress:100});
-    logExecution(executionId,'pdf','strict_completion_gate','info',`Phase 3 pipeline ${status}.`,{...summary,fileFailures,compiledPdfId:compiled?.id??null,auditId:audit?.id??null,compileError,auditError,gatePassed});
-    return {metadata:{status,gatePassed,...summary,fileFailures,compiledPdfId:compiled?.id??null,auditId:audit?.id??null,compileError,auditError}};
+    const released=releaseResult?.status==='released'&&Boolean(releaseResult.metrics?.passing)&&summary.total>0&&fileFailures===0;
+    const status=released?'completed':'waiting_review';updateExecutionStatus(executionId,status,{progress:100});
+    logExecution(executionId,'pdf','release_completion_gate','info',`Phase 7 release ${status}.`,{...summary,fileFailures,releaseStatus:releaseResult?.status??'unavailable',draftWatermark:releaseResult?.draftWatermark??true,gatePassed:released});
+    return {metadata:{status,gatePassed:released,releaseStatus:releaseResult?.status??'unavailable',...summary,fileFailures}};
   });
   return db.prepare('SELECT * FROM executions WHERE id=?').get(executionId);
 }

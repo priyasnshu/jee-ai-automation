@@ -25,8 +25,9 @@ function pdfDocument(pages) {
   const fontId = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
   const pageIds = [];
   for (const lines of pages) {
+    const pageLines = draftWatermark ? ['*** UNVERIFIED DRAFT ***', ...lines] : lines;
     const commands = ['BT', '/F1 10 Tf', '48 794 Td', '13 TL'];
-    for (const line of lines) commands.push(`(${pdfEscape(line)}) Tj`, 'T*');
+    for (const line of pageLines) commands.push(`(${pdfEscape(line)}) Tj`, 'T*');
     commands.push('ET');
     const stream = commands.join('\n');
     const contentId = add(`<< /Length ${Buffer.byteLength(stream, 'ascii')} >>\nstream\n${stream}\nendstream`);
@@ -55,10 +56,10 @@ function itemLines(item, index) {
   if (item.solution_text || item.solution) lines.push(`Solution: ${latexToUnicode(item.solution_text ?? item.solution)}`);
   return lines.flatMap(line => wrap(line));
 }
-export function buildPureNodePdf({ title = 'Question Paper', subtitle = '', items = [], includeAnswerKey = true } = {}) {
+export function buildPureNodePdf({ title = 'Question Paper', subtitle = '', items = [], includeAnswerKey = true, draftWatermark = false, answerKeyOnly = false } = {}) {
   if (!Array.isArray(items)) throw new TypeError('items must be an array.');
   const pages = []; let page = [normalizeMathForAsciiPdf(title), normalizeMathForAsciiPdf(subtitle), ''];
-  for (const [index, item] of items.entries()) {
+  for (const [index, item] of (answerKeyOnly ? [] : items).entries()) {
     const lines = itemLines(item, index);
     if (page.length + lines.length > 56) { pages.push(page); page = [`${title} (continued)`, '']; }
     page.push(...lines, '');
@@ -99,10 +100,10 @@ function renderLatexField(value) {
   const wrapped = /^\s*(?:\$\$[\s\S]*\$\$|\$[^$\n]+\$|\\\[[\s\S]*\\\]|\\\([\s\S]*\\\))\s*$/.test(source);
   return wrapped ? renderMathText(source) : renderLatexExpression(source, true);
 }
-export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', items = [], svgByDiagramId = {}, includeAnswerKey = true } = {}) {
+export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', items = [], svgByDiagramId = {}, includeAnswerKey = true, draftWatermark = false, answerKeyOnly = false } = {}) {
   if (!Array.isArray(items)) throw new TypeError('items must be an array.');
   const katexCss = 'file://' + path.resolve(process.cwd(), 'node_modules/katex/dist/katex.min.css');
-  const body = items.map((item, i) => {
+  const body = (answerKeyOnly ? [] : items).map((item, i) => {
     const id = item.diagram_id ?? item.diagramId;
     const diagram = id && svgByDiagramId[id] ? String(svgByDiagramId[id]) : '';
     const options = Array.isArray(item.options) ? item.options : (() => { try { return JSON.parse(item.options_json || '[]'); } catch { return []; } })();
@@ -119,5 +120,5 @@ export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', it
     const note = item.status === 'source_error_suspected' && item.source_error_note ? '<aside class="source-error-note"><strong>Source answer discrepancy:</strong> ' + renderMathText(item.source_error_note) + '</aside>' : '';
     return '<article><h2>' + (i + 1) + '. ' + renderMathText(item.answer ?? item.verified_answer ?? 'Not provided') + '</h2><p>' + renderMathText(item.solution_text ?? item.solution ?? '') + '</p>' + note + '</article>';
   }).join('') + '</section>' : '';
-  return '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><link rel="stylesheet" href="' + escapeHtml(katexCss) + '"><style>@page{size:A4;margin:18mm}body{font:12pt Arial,sans-serif;color:#111;line-height:1.5}h1{font-size:22pt}h2{font-size:14pt}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.diagram svg{max-width:100%;height:auto}.answer-key{break-before:page}.answer-key article{break-inside:avoid}.latex-display{overflow-wrap:anywhere;margin:10px 0}.source-error-note{margin:10px 0;padding:8px 10px;border-left:3px solid #b7791f;background:#fff8e8;font-size:10pt;color:#543b13}.katex-display{overflow-x:auto;overflow-y:hidden}</style></head><body><h1>' + escapeHtml(title) + '</h1><p>' + escapeHtml(subtitle) + '</p>' + body + key + '</body></html>';
+  return '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><link rel="stylesheet" href="' + escapeHtml(katexCss) + '"><style>@page{size:A4;margin:18mm}body{font:12pt Arial,sans-serif;color:#111;line-height:1.5}h1{font-size:22pt}h2{font-size:14pt}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.diagram svg{max-width:100%;height:auto}.answer-key{break-before:page}.answer-key article{break-inside:avoid}.latex-display{overflow-wrap:anywhere;margin:10px 0}.source-error-note{margin:10px 0;padding:8px 10px;border-left:3px solid #b7791f;background:#fff8e8;font-size:10pt;color:#543b13}.katex-display{overflow-x:auto;overflow-y:hidden}' + (draftWatermark ? 'body::before{content:"UNVERIFIED DRAFT";position:fixed;z-index:9999;top:42%;left:8%;width:84%;text-align:center;font-size:52pt;font-weight:700;letter-spacing:4px;color:rgba(180,0,0,.16);transform:rotate(-32deg);pointer-events:none;}' : '') + '</style></head><body>' + (draftWatermark ? '<div class="draft-watermark">UNVERIFIED DRAFT</div>' : '') + '<h1>' + escapeHtml(title) + '</h1><p>' + escapeHtml(subtitle) + '</p>' + body + key + '</body></html>';
 }
