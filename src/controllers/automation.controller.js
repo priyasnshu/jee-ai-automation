@@ -210,7 +210,7 @@ export async function regenerateQuestionEndpoint(req,res){
 export async function compiledPdfDownload(req,res) {
   const executionRow=getExecution(req.params.id,req.auth.user_id);
   if(!executionRow || executionRow.branch!=='pdf_questions') return res.status(404).json({error:'not_found',message:'PDF execution not found.'});
-  const row=getDb().prepare('SELECT * FROM compiled_pdfs WHERE execution_id=? ORDER BY created_at DESC LIMIT 1').get(req.params.id);
+  const row=getDb().prepare('SELECT * FROM compiled_pdfs WHERE execution_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1').get(req.params.id);
   if(!row) return res.status(404).json({error:'not_found',message:'No compiled PDF is available for this execution.'});
   try { await (await import('node:fs/promises')).access(row.file_path); }
   catch { return res.status(404).json({error:'missing_file',message:'Compiled PDF file is unavailable.'}); }
@@ -225,7 +225,7 @@ export function pdfAuditDetails(req,res) {
   const executionRow=getExecution(req.params.id,req.auth.user_id);
   if(!executionRow || executionRow.branch!=='pdf_questions') return res.status(404).json({error:'not_found',message:'PDF execution not found.'});
   const db=getDb();
-  const compiled=db.prepare('SELECT id,sha256,page_count,question_count,diagram_count,qa_status,created_at FROM compiled_pdfs WHERE execution_id=? ORDER BY created_at DESC LIMIT 1').get(req.params.id);
+  const compiled=db.prepare('SELECT id,sha256,page_count,question_count,diagram_count,qa_status,created_at FROM compiled_pdfs WHERE execution_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1').get(req.params.id);
   if(!compiled) return res.status(404).json({error:'not_found',message:'No compiled PDF audit exists.'});
   const audit=db.prepare('SELECT id,structural_ok,content_reconciled,visual_ok,diagrams_ok,completion_gate_passed,overall_score,issues_json,report_json,status,created_at FROM pdf_audits WHERE compiled_pdf_id=? ORDER BY created_at DESC LIMIT 1').get(compiled.id);
   if(!audit) return res.status(404).json({error:'not_found',message:'PDF audit has not run yet.'});
