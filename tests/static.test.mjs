@@ -75,3 +75,10 @@ test('Home, Create, Runs, and Settings provide skeleton, empty, and retry states
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
   assert.match(css, /\.boot-spinner\{display:none!important\}/);
 });
+
+test('Run detail loading uses skeletons and execution failures replace stale data with Retry', () => {
+  const js = fs.readFileSync('src/public/js/app.js', 'utf8');
+  assert.match(js, /pipeline-skeleton-row/);
+  assert.match(js, /if\(state\.executionsError\)/);
+  assert.match(js, /data-run-detail-retry/);
+});
