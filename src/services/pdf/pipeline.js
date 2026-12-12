@@ -99,7 +99,7 @@ async function processPdfQuestionsExecutionInternal({executionId}){
 
   const batchState=[];const aggregate={pass1:[],pass2:[],canonical:[]};
   const model=env.MOCK_EXTERNAL_SERVICES?'mock':(env.GEMINI_MODEL||env.GEMINI_VISION_MODEL||'gemini-default');
-  const pace=async()=>{if(!execution.slow_mode||env.MOCK_EXTERNAL_SERVICES)return;const quota=getAiQuotaSnapshot(model);const perMinute=Math.max(1,quota.healthyKeys*quota.requestsPerMinutePerKey);await new Promise(resolve=>setTimeout(resolve,Math.ceil(60000/perMinute)));};
+  const pace=async()=>{if(!execution.slow_mode||env.MOCK_EXTERNAL_SERVICES)return;const quota=getAiQuotaSnapshot(model);if(!quota.healthyKeys)return;const perMinute=quota.healthyKeys*quota.requestsPerMinutePerKey;await new Promise(resolve=>setTimeout(resolve,Math.ceil(60000/perMinute)));};
   const runPassUnit=async({state,pages,index,passNumber})=>{
     const promptVersion=passNumber===1?'pdf-extraction-v1':'pdf-verification-v1';
     const contentHash=await computePageBatchHash(pages,{promptVersion,model});
