@@ -19,7 +19,7 @@ function wrap(text, max = 88) {
   for (const word of words) { if (line && line.length + word.length + 1 > max) { lines.push(line); line = word; } else line += (line ? ' ' : '') + word; }
   if (line) lines.push(line); return lines.length ? lines : [''];
 }
-function pdfDocument(pages) {
+function pdfDocument(pages, draftWatermark = false) {
   const objects = []; const add = value => (objects.push(value), objects.length);
   const catalogId = add(''); const pagesId = add('');
   const fontId = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
@@ -76,7 +76,7 @@ export function buildPureNodePdf({ title = 'Question Paper', subtitle = '', item
     });
     for (let i = 0; i < key.length; i += 56) pages.push(key.slice(i, i + 56));
   }
-  return pdfDocument(pages);
+  return pdfDocument(pages, draftWatermark);
 }
 function renderLatexExpression(expression, displayMode = false) {
   return katex.renderToString(String(expression ?? ''), { throwOnError: true, displayMode });
