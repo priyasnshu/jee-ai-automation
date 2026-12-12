@@ -49,9 +49,9 @@ export function computeReleaseMetrics({ questions = [], census = null, audit = n
     verified_rate: questions.length ? clamp(verified.length / questions.length) : 1,
     transcription_agreement: questions.length ? mean(s1) : 1,
     solution_agreement: questions.length ? mean(s2) : 1,
-    clean_math_rendering: mathOk === false || rawLatex ? 0 : 1,
+    clean_math_rendering: mathOk === true && !rawLatex ? 1 : 0,
     figure_approval_rate: figureQuestions.length ? clamp(figureApproved / figureQuestions.length) : 1,
-    layout_clean: layoutOk === false || layoutFailure ? 0 : 1
+    layout_clean: layoutOk === true && !layoutFailure ? 1 : 0
   };
   return { ...metrics, threshold: clamp(threshold), minimum: metricMinimum(metrics), average: metricAverage(metrics), passing: METRICS.every(key => metrics[key] >= threshold), failing: METRICS.filter(key => metrics[key] < threshold) };
 }
@@ -90,6 +90,7 @@ export async function runReleaseLoop({ executionId, maxRounds = env.MAX_RELEASE_
   let audit = null;
   let metrics = null;
   let stopReason = null;
+  let controllerError = null;
   let roundsRun = 0;
 
   for (let round = 0; round <= roundsLimit; round++) {
@@ -105,9 +106,11 @@ export async function runReleaseLoop({ executionId, maxRounds = env.MAX_RELEASE_
     } catch (error) {
       if (error instanceof Error && (error.name === 'AllKeysExhaustedError' || error.code === 'AI_KEYS_EXHAUSTED' || error.code === 'QUOTA_BUDGET_EXHAUSTED')) {
         stopReason = error.code ?? error.name;
-        break;
+      } else {
+        controllerError = { name: error?.name ?? 'Error', message: String(error?.message ?? error).slice(0, 1000) };
+        stopReason = 'compile_or_audit_error';
       }
-      throw error;
+      break;
     }
 
     if (metrics.question_recall < safeThreshold) {
@@ -140,11 +143,17 @@ export async function runReleaseLoop({ executionId, maxRounds = env.MAX_RELEASE_
   }
 
   if (!metrics) metrics = computeReleaseMetrics({ questions: currentQuestions, census: currentCensus, audit, threshold: safeThreshold });
-  let status = metrics.question_recall < safeThreshold ? 'blocked' : (metrics.passing ? 'released' : 'needs_review');
+  let status = metrics.question_recall < safeThreshold ? 'blocked' : (metrics.passing && !controllerError ? 'released' : 'needs_review');
   const draftWatermark = status !== 'released';
   if (draftWatermark && compiled) {
     // Recompile the final artifact with the permanent per-page watermark after the release decision.
-    compiled = await compileFn({ executionId, round: roundsRun, draftWatermark: true, questions: currentQuestions, census: currentCensus, finalWatermarked: true });
+    try {
+      compiled = await compileFn({ executionId, round: roundsRun, draftWatermark: true, questions: currentQuestions, census: currentCensus, finalWatermarked: true });
+    } catch (error) {
+      controllerError = { name: error?.name ?? 'Error', message: String(error?.message ?? error).slice(0, 1000) };
+      stopReason = 'watermarked_compile_failed';
+      compiled = null;
+    }
   }
   const dir = path.resolve(reportDir ?? process.cwd(), 'storage/generated', String(executionId));
   await fs.mkdir(dir, { recursive: true });
@@ -156,7 +165,7 @@ export async function runReleaseLoop({ executionId, maxRounds = env.MAX_RELEASE_
     executionId, status, threshold: safeThreshold, roundsRun, roundsHistory, metrics: Object.fromEntries(METRICS.map(key => [key, metrics[key]])),
     quarantinedIds: finalQuarantinedIds, sourceErrorNotes: finalSourceErrorNotes, independenceLevel, modelsUsed, reportPath, certificatePath,
     needsReviewPdfPath: compiled?.needsReviewPdfPath ?? null, answerKeyPath: answerKeyPath ?? compiled?.answerKeyPath ?? null,
-    draftWatermark, stopReason, generatedAt: new Date().toISOString()
+    draftWatermark, stopReason, controllerError, generatedAt: new Date().toISOString()
   };
   await fs.writeFile(reportPath, JSON.stringify(report, null, 2), { encoding: 'utf8', mode: 0o600 });
   await fs.writeFile(certificatePath, buildQualityCertificateHtml(report), { encoding: 'utf8', mode: 0o600 });
