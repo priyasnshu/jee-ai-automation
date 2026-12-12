@@ -228,12 +228,15 @@ export async function persistCanonicalQuestions({ executionId, questions, topic,
   const persisted = [];
   const limit = Math.min(env.MAX_QUESTIONS, requestedCount ?? env.MAX_QUESTIONS);
   const canonical = uniqueCanonicalQuestions(questions).slice(0, limit);
-  const tx = db.transaction(items => items.forEach((q,index) => {
-    const id = internalId('question');
+  const tx = db.transaction(items => items.forEach(q => {
     const normalized = normalizeForHash(q.question_text);
-    insert.run(id,executionId,q.fileId,q.external_number,q.page_start,q.page_start,q.page_end,`${q.fileName ?? q.fileId} pages ${q.page_start}-${q.page_end}`,chapter || null,topic || null,q.question_text,q.question_text,json(q.options),q.answer,crypto.createHash('sha256').update(normalized).digest('hex'),q.confidence,q.needs_diagram_hint?1:0,null,null,null,q.subject ?? 'other',q.question_type ?? 'unknown',json(q.subquestions ?? []),q.solution_text ?? null,q.latex_text ?? null,'needs_review',json({batchKey:q.batchKey}));
-    db.prepare(`INSERT INTO question_versions (id,question_id,version_number,question_text,options_json,answer,change_type,created_by) VALUES (?,?,?,?,?,?,?,?)`).run(internalId('qv'),id,1,q.question_text,json(q.options),q.answer,'extraction','system');
-    persisted.push({ id, ...q, normalizedHash: normalized });
+    const normalizedHash = crypto.createHash('sha256').update(normalized).digest('hex');
+    const existing = db.prepare('SELECT id FROM questions WHERE execution_id=? AND source_file_id=? AND normalized_hash=? LIMIT 1').get(executionId,q.fileId,normalizedHash);
+    if (existing) { persisted.push({ id: existing.id, ...q, normalizedHash, alreadyPersisted: true }); return; }
+    const id = internalId('question');
+    insert.run(id,executionId,q.fileId,q.external_number,q.page_start,q.page_start,q.page_end,q.fileName + ' pages ' + q.page_start + '-' + q.page_end,chapter || null,topic || null,q.question_text,q.question_text,json(q.options),q.answer,normalizedHash,q.confidence,q.needs_diagram_hint?1:0,null,null,null,q.subject ?? 'other',q.question_type ?? 'unknown',json(q.subquestions ?? []),q.solution_text ?? null,q.latex_text ?? null,'needs_review',json({batchKey:q.batchKey}));
+    db.prepare('INSERT INTO question_versions (id,question_id,version_number,question_text,options_json,answer,change_type,created_by) VALUES (?,?,?,?,?,?,?,?)').run(internalId('qv'),id,1,q.question_text,json(q.options),q.answer,'extraction','system');
+    persisted.push({ id, ...q, normalizedHash });
   }));
   tx(canonical);
   return persisted;
