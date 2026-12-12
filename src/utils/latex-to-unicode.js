@@ -15,10 +15,10 @@ function convert(s,depth=0){
    if(cmd==='end'){const g=readGroup(s,i);i=g.end;continue;}
    if(['text','textrm','mathrm','mathbf','mathit','operatorname','mathcal','mathbb'].includes(cmd)){const g=readGroup(s,i);i=g.end;o+=convert(g.value,depth+1);continue;}
    if(['vec','overrightarrow','hat','bar','overline','underline'].includes(cmd)){const g=readGroup(s,i);i=g.end;const v=convert(g.value,depth+1);o+=['vec','overrightarrow'].includes(cmd)?v+'⃗':cmd==='hat'?v+'̂':cmd==='underline'?v+'̲':v+'̅';continue;}
-   if(['left','right','displaystyle','textstyle','limits','nolimits',',',';','!',' '].includes(cmd))continue;
+   if(['left','right','displaystyle','textstyle','limits','nolimits','!',' '].includes(cmd))continue;
    o+=COMMANDS[cmd]??cmd;continue;
   }
-  if(c==='^'||c==='_'){i++;const g=s[i]==='{'?readGroup(s,i):{value:s[i]||'',end:i+1};i=g.end;o+=scriptize(convert(g.value,depth+1),c==='^'?SUP:SUB);continue;}
+  if(c==='^'||c==='_'){i++;if(c==='^'&&s.slice(i).startsWith('\\circ')){o+='°';i+=5;continue;}const g=s[i]==='{'?readGroup(s,i):{value:s[i]||'',end:i+1};i=g.end;o+=scriptize(convert(g.value,depth+1),c==='^'?SUP:SUB);continue;}
   if(c==='{'||c==='}'){i++;continue;}if(c==='~'){o+=' ';i++;continue;}o+=c;i++;
  }
  return o.replace(/[ \t]+/g,' ').replace(/\s+([,;])/g,'$1').trim();
