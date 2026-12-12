@@ -8,6 +8,8 @@ let db, checkpoint, estimatePdfProcessing, tempDir, userId, fileId, executionId;
 before(async()=>{
  tempDir=await fs.mkdtemp(path.join(os.tmpdir(),'p2-checkpoint-'));
  process.env.NODE_ENV='test';
+ process.env.AUTH_REQUIRED='false';
+ process.env.ADMIN_PASSWORD='p2-test-password-is-long-enough';
  process.env.DATABASE_URL=path.join(tempDir,'test.sqlite');
  process.env.SESSION_SECRET='test-session-secret-that-is-at-least-32-bytes';
  process.env.ADMIN_EMAIL='p2-test@example.test';
