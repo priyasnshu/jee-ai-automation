@@ -123,3 +123,29 @@ test('Phase 8 touch targets, keyboard focus, responsive overflow and reduced mot
   assert.match(css, /:root\[data-theme='light'\]\s*\{[^}]*--border:\s*#898579/i);
   assert.match(css, /:root\[data-theme='dark'\]\s*\{[^}]*--border:\s*#65758a/i);
 });
+
+
+test('Phase 8 WCAG contrast tokens meet text AA and non-text boundary contrast', () => {
+  const css = fs.readFileSync('src/public/css/app.css', 'utf8');
+  const luminance = hex => {
+    const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const linear = rgb.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  };
+  const ratio = (a, b) => {
+    const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (values[0] + 0.05) / (values[1] + 0.05);
+  };
+  assert.match(css, /--text-muted:\s*#4E5565/);
+  assert.match(css, /--text-muted:\s*#A3AEBF/);
+  assert.match(css, /--border:\s*#898579/);
+  assert.match(css, /--border:\s*#65758a/i);
+  assert.ok(ratio('#4E5565', '#FFFFFF') >= 4.5, 'light muted text meets 4.5:1');
+  assert.ok(ratio('#A3AEBF', '#171C24') >= 4.5, 'dark muted text meets 4.5:1');
+  assert.ok(ratio('#898579', '#FFFFFF') >= 3, 'light component boundary meets 3:1');
+  assert.ok(ratio('#898579', '#EFECE4') >= 3, 'light subtle-surface boundary meets 3:1');
+  assert.ok(ratio('#65758A', '#171C24') >= 3, 'dark component boundary meets 3:1');
+  assert.ok(ratio('#65758A', '#1F2631') >= 3, 'dark subtle-surface boundary meets 3:1');
+  assert.match(css, /\.settings-view small,\s*\.settings-view \.eyebrow,\s*\.settings-view \.muted,[\s\S]*?font-size: 13px/);
+  assert.match(css, /\.run-breadcrumbs, \.run-detail-heading p,[\s\S]*?font-size: 13px/);
+});
