@@ -223,7 +223,8 @@ async function processPdfQuestionsExecutionInternal({executionId}){
   await runStep(executionId,11,'pdf','release_controller_rounds',async()=>{
     if(!env.ENABLE_PDF_COMPILATION)return {metadata:{enabled:false,skipped:true}};
     const loadQuestions=()=>db.prepare('SELECT * FROM questions WHERE execution_id=? ORDER BY rowid ASC').all(executionId);
-    const census={expectedCount:aggregate.canonical.length};
+    const independentCensusCount=batchState.reduce((count,state)=>count+(state.v2?.questions?.length??0),0);
+    const census={expectedCount:independentCensusCount||aggregate.canonical.length};
     const initialQuestions=loadQuestions();
     const quarantinedIds=initialQuestions.filter(q=>['needs_review','source_error_suspected'].includes(q.status)).map(q=>q.id);
     const sourceErrorNotes=initialQuestions.filter(q=>q.status==='source_error_suspected'&&q.source_error_note).map(q=>({questionId:q.id,note:q.source_error_note}));
