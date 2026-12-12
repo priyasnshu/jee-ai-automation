@@ -29,8 +29,8 @@ function hasAngleOrValueConflict(required, observed) {
     const angle = expected.match(/(?:∠|angle)([a-z0-9]+)/);
     const seenAngle = actual.match(/(?:∠|angle)([a-z0-9]+)/);
     if (angle && seenAngle && angle[1] !== seenAngle[1]) return true;
-    const numeric = expected.match(/-?\d+(?:\\.\d+)?(?:°|deg)?/);
-    const seenNumeric = actual.match(/-?\d+(?:\\.\d+)?(?:°|deg)?/);
+    const numeric = expected.match(/-?\d+(?:\.\d+)?(?:°|deg)?/);
+    const seenNumeric = actual.match(/-?\d+(?:\.\d+)?(?:°|deg)?/);
     return Boolean(numeric && seenNumeric && numeric[0] !== seenNumeric[0] && actual.includes(expected.replace(numeric[0], '')));
   });
 }
