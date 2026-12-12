@@ -143,7 +143,6 @@ test('computed diagram gate hard-fails an incorrect numeric value', () => {
   assert.equal(result.approved,false);
   assert.ok(result.hardFailures.some(x=>x.rule_id==='wrong_angle_or_value'));
 });
-\n
 test('wrong angle remains a hard failure when the correct angle is also written in the stem', () => {
   const result=evaluateDiagramGateV2({
     rubric:perfectRubric,requiredLabels:['∠ABC'],ocrLabels:['∠ABC'],
@@ -152,7 +151,6 @@ test('wrong angle remains a hard failure when the correct angle is also written 
   assert.equal(result.approved,false);
   assert.ok(result.hardFailures.some(x=>x.rule_id==='wrong_angle_or_value'));
 });
-\n
 test('SVG redraw label extraction reads text nodes without executing markup', () => {
   const labels=extractSvgTextLabels('<svg xmlns="http://www.w3.org/2000/svg"><text>A &amp; B</text><text><tspan>u=0</tspan></text></svg>');
   assert.deepEqual(labels,['A & B','u=0']);
