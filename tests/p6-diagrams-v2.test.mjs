@@ -114,4 +114,17 @@ test('figure-requiring question without an approved diagram remains needs_review
   assert.equal(result.needsReview,true);
 });
 
+
+test('cleaned crop fails closed when post-cleaning OCR evidence is unavailable', () => {
+  const result=evaluateDiagramGateV2({rubric:perfectRubric,requiredLabels:['Smooth'],ocrLabels:['Smooth'],renderMode:'cleaned_crop'});
+  assert.equal(result.approved,false);
+  assert.ok(result.hardFailures.some(x=>x.rule_id==='cleaned_crop_ocr_unavailable'));
+});
+
+test('label-loss guard does not flag a label already carried in the stem', () => {
+  const result=evaluateDiagramGateV2({rubric:perfectRubric,requiredLabels:['u=0'],ocrLabels:['u=0'],cleanedOcrLabels:[],stemText:'The initial speed is u = 0.',renderMode:'cleaned_crop'});
+  assert.equal(result.labelLossFlags.length,0);
+  assert.equal(result.approved,true);
+});
+
 test.after(() => rmSync(tempDir,{recursive:true,force:true}));
