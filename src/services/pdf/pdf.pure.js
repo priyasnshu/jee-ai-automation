@@ -1,3 +1,5 @@
+import katex from 'katex';
+import path from 'node:path';
 const XML_ESCAPE = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' };
 export function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => XML_ESCAPE[c]); }
 
@@ -73,16 +75,42 @@ export function buildPureNodePdf({ title = 'Question Paper', subtitle = '', item
   }
   return pdfDocument(pages);
 }
+function renderLatexExpression(expression, displayMode = false) {
+  return katex.renderToString(String(expression ?? ''), { throwOnError: true, displayMode });
+}
+export function renderMathText(value) {
+  const source = String(value ?? '');
+  const pattern = /(\$\$[\s\S]+?\$\$|\$[^$\n]+\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\))/g;
+  let html = '', cursor = 0, match;
+  while ((match = pattern.exec(source))) {
+    html += escapeHtml(source.slice(cursor, match.index));
+    const token = match[0];
+    const displayMode = token.startsWith('$$') || token.startsWith('\\[');
+    const expression = displayMode ? token.slice(2, -2) : token.startsWith('\\[') ? token.slice(2, -2) : token.startsWith('\\(') ? token.slice(2, -2) : token.slice(1, -1);
+    html += renderLatexExpression(expression, displayMode);
+    cursor = pattern.lastIndex;
+  }
+  return html + escapeHtml(source.slice(cursor));
+}
 export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', items = [], svgByDiagramId = {}, includeAnswerKey = true } = {}) {
   if (!Array.isArray(items)) throw new TypeError('items must be an array.');
+  const katexCss = 'file://' + path.resolve(process.cwd(), 'node_modules/katex/dist/katex.min.css');
   const body = items.map((item, i) => {
     const id = item.diagram_id ?? item.diagramId;
     const diagram = id && svgByDiagramId[id] ? String(svgByDiagramId[id]) : '';
     const options = Array.isArray(item.options) ? item.options : (() => { try { return JSON.parse(item.options_json || '[]'); } catch { return []; } })();
     const subquestions = Array.isArray(item.subquestions) ? item.subquestions : (() => { try { return JSON.parse(item.subquestions_json || '[]'); } catch { return []; } })();
-    const subquestionHtml = subquestions.map(sub => `<li><strong>${escapeHtml(sub.label ?? '')}</strong> ${escapeHtml(sub.question_text ?? '')}</li>`).join('');
-    return `<article class="question"><span class="question-marker">QUESTION_MARKER:${escapeHtml(item.id ?? item.question_id ?? item.questionId ?? `item-${i + 1}`)}</span><h2>${i + 1}. ${escapeHtml(item.question_number ?? item.questionNumber ?? '')}</h2><p>${escapeHtml(item.question_text ?? item.questionText ?? item.text ?? '')}</p>${item.latex_text ? `<p class="latex">${escapeHtml(item.latex_text)}</p>` : ''}<ul>${options.map(o => `<li>${escapeHtml(typeof o === 'object' ? o.text ?? o.label ?? '' : o)}</li>`).join('')}${subquestionHtml}</ul>${diagram ? `<div class="diagram">${diagram}</div>` : ''}</article>`;
+    const subquestionHtml = subquestions.map(sub => '<li><strong>' + escapeHtml(sub.label ?? '') + '</strong> ' + renderMathText(sub.question_text ?? '') + '</li>').join('');
+    const optionHtml = options.map(option => '<li>' + renderMathText(typeof option === 'object' ? option.text ?? option.label ?? '' : option) + '</li>').join('');
+    const latexHtml = item.latex_text ? '<div class="latex-display">' + renderLatexExpression(item.latex_text, true) + '</div>' : '';
+    const noteHtml = item.status === 'source_error_suspected' && item.source_error_note
+      ? '<aside class="source-error-note"><strong>Source answer discrepancy:</strong> ' + renderMathText(item.source_error_note) + '</aside>' : '';
+    const questionText = item.question_text ?? item.questionText ?? item.text ?? '';
+    return '<article class="question"><span class="question-marker">QUESTION_MARKER:' + escapeHtml(item.id ?? item.question_id ?? item.questionId ?? ('item-' + (i + 1))) + '</span><h2>' + (i + 1) + '. ' + escapeHtml(item.question_number ?? item.questionNumber ?? '') + '</h2><p>' + renderMathText(questionText) + '</p>' + latexHtml + '<ul>' + optionHtml + subquestionHtml + '</ul>' + noteHtml + (diagram ? '<div class="diagram">' + diagram + '</div>' : '') + '</article>';
   }).join('');
-  const key = includeAnswerKey ? `<section class="answer-key"><h1>Answer Key &amp; Verified Solutions</h1>${items.map((item,i) => `<article><h2>${i + 1}. ${escapeHtml(item.answer ?? item.verified_answer ?? 'Not provided')}</h2><p>${escapeHtml(item.solution_text ?? item.solution ?? '')}</p></article>`).join('')}</section>` : '';
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>@page{size:A4;margin:18mm}body{font:12pt Arial,sans-serif;color:#111;line-height:1.5}h1{font-size:22pt}h2{font-size:14pt}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.diagram svg{max-width:100%;height:auto}.answer-key{break-before:page}.answer-key article{break-inside:avoid}</style></head><body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(subtitle)}</p>${body}${key}</body></html>`;
+  const key = includeAnswerKey ? '<section class="answer-key"><h1>Answer Key &amp; Verified Solutions</h1>' + items.map((item, i) => {
+    const note = item.status === 'source_error_suspected' && item.source_error_note ? '<aside class="source-error-note"><strong>Source answer discrepancy:</strong> ' + renderMathText(item.source_error_note) + '</aside>' : '';
+    return '<article><h2>' + (i + 1) + '. ' + renderMathText(item.answer ?? item.verified_answer ?? 'Not provided') + '</h2><p>' + renderMathText(item.solution_text ?? item.solution ?? '') + '</p>' + note + '</article>';
+  }).join('') + '</section>' : '';
+  return '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><link rel="stylesheet" href="' + escapeHtml(katexCss) + '"><style>@page{size:A4;margin:18mm}body{font:12pt Arial,sans-serif;color:#111;line-height:1.5}h1{font-size:22pt}h2{font-size:14pt}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.diagram svg{max-width:100%;height:auto}.answer-key{break-before:page}.answer-key article{break-inside:avoid}.latex-display{overflow-wrap:anywhere;margin:10px 0}.source-error-note{margin:10px 0;padding:8px 10px;border-left:3px solid #b7791f;background:#fff8e8;font-size:10pt;color:#543b13}.katex-display{overflow-x:auto;overflow-y:hidden}</style></head><body><h1>' + escapeHtml(title) + '</h1><p>' + escapeHtml(subtitle) + '</p>' + body + key + '</body></html>';
 }
