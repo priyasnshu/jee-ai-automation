@@ -1,13 +1,22 @@
-import { Worker } from 'bullmq';
+import { Worker, DelayedError } from 'bullmq';
 import { redis } from '../queues/redis.js';
 import { QUEUE_NAMES, queues } from '../queues/queues.js';
-import { env } from '../config/env.js';
 import { logger } from '../services/logger.js';
 import { updateExecutionStatus, updateExecutionProgress, createStep, updateStep, logExecution, setExecutionRouterOutput } from '../services/execution.service.js';
 import { routeInstruction } from '../services/ai/router.service.js';
 import { processPdfQuestionsExecution } from '../services/pdf/pipeline.js';
 import { regenerateQuestion } from '../services/questions/processing.js';
 import { workerHeartbeat } from './heartbeat.js';
+import { AllKeysExhaustedError, getAiConcurrency } from '../services/ai/key-pool.service.js';
+
+async function pauseQuotaJob(job, executionId, error) {
+  updateExecutionStatus(executionId, 'paused_quota', {
+    resumeAt: error.resumeAt, errorCode: 'AI_KEYS_EXHAUSTED',
+    errorMessage: 'All configured Gemini keys are cooling or quota-limited. The job will resume automatically.'
+  });
+  await job.moveToDelayed(Date.parse(error.resumeAt), job.token);
+  throw new DelayedError();
+}
 
 async function routeJob(job) {
   const { executionId, instruction, input, inputMetadata } = job.data;
@@ -30,6 +39,7 @@ async function routeJob(job) {
     logExecution(executionId, 'worker', 'automation-route', 'info', 'Phase 1 router completed; this branch is intentionally deferred to its implementation phase.', { branch: output.branch, confidence: output.confidence });
     return { executionId, branch: output.branch, confidence: output.confidence };
   } catch (error) {
+    if (error instanceof AllKeysExhaustedError || error?.code === 'AI_KEYS_EXHAUSTED') return pauseQuotaJob(job, executionId, error);
     updateStep(stepId, 'failed', {}, error.message);
     updateExecutionStatus(executionId, 'failed', { progress: 100, errorCode: 'ROUTER_FAILED', errorMessage: error.message });
     logExecution(executionId, 'worker', 'automation-route', 'error', 'Automation routing failed');
@@ -47,6 +57,7 @@ const pdfWorker = new Worker(QUEUE_NAMES.pdfProcessing, async job => {
     const result = await processPdfQuestionsExecution({ executionId });
     return { executionId, status: result.status };
   } catch (error) {
+    if (error instanceof AllKeysExhaustedError || error?.code === 'AI_KEYS_EXHAUSTED') return pauseQuotaJob(job, executionId, error);
     if (error.code === 'EXECUTION_CANCELLED') {
       updateExecutionStatus(executionId, 'cancelled', { progress: 100, errorCode: error.code, errorMessage: error.message });
     } else {
@@ -55,7 +66,7 @@ const pdfWorker = new Worker(QUEUE_NAMES.pdfProcessing, async job => {
     }
     throw error;
   }
-}, { connection: redis, concurrency: env.PDF_WORKER_CONCURRENCY });
+}, { connection: redis, concurrency: getAiConcurrency() });
 
 automationWorker.on('error', err => logger.error({ err }, 'Automation worker error'));
 pdfWorker.on('error', err => logger.error({ err }, 'PDF worker error'));

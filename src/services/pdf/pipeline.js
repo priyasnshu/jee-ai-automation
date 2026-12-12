@@ -12,6 +12,7 @@ import { auditCompiledPdf } from './auditor.js';
 import { updateExecutionStatus, updateExecutionProgress, createStep, updateStep, logExecution } from '../execution.service.js';
 import { safeJsonParse, json } from '../../utils/json.js';
 import { internalId } from '../../utils/ids.js';
+import { AllKeysExhaustedError } from '../ai/key-pool.service.js';
 
 const STEP_COUNT = 13;
 function absoluteFilePath(row) { return path.resolve(process.cwd(), row.relative_path); }
@@ -59,7 +60,7 @@ async function renderAndPersistPageImages(file,extracted) {
 }
 function recordEvent(executionId,type,payload){getDb().prepare('INSERT INTO execution_events (execution_id,event_type,payload_json) VALUES (?,?,?)').run(executionId,type,json(payload));}
 
-export async function processPdfQuestionsExecution({executionId}){
+async function processPdfQuestionsExecutionInternal({executionId}){
   updateExecutionStatus(executionId,'running',{progress:1});
   const db=getDb();const execution=db.prepare('SELECT * FROM executions WHERE id=?').get(executionId);
   if(!execution)throw new Error('EXECUTION_NOT_FOUND');
@@ -165,4 +166,21 @@ export async function processPdfQuestionsExecution({executionId}){
     return {metadata:{status,gatePassed,...summary,fileFailures,compiledPdfId:compiled?.id??null,auditId:audit?.id??null,compileError,auditError}};
   });
   return db.prepare('SELECT * FROM executions WHERE id=?').get(executionId);
+}
+
+
+/** Persist quota pause independently of BullMQ's in-memory job state. */
+export async function processPdfQuestionsExecution({ executionId }) {
+  try {
+    return await processPdfQuestionsExecutionInternal({ executionId });
+  } catch (error) {
+    if (error instanceof AllKeysExhaustedError || error?.code === 'AI_KEYS_EXHAUSTED') {
+      updateExecutionStatus(executionId, 'paused_quota', {
+        resumeAt: error.resumeAt,
+        errorCode: 'AI_KEYS_EXHAUSTED',
+        errorMessage: 'All configured Gemini keys are cooling or quota-limited. The job will resume automatically.'
+      });
+    }
+    throw error;
+  }
 }

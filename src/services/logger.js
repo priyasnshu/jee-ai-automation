@@ -1,20 +1,37 @@
 import pino from 'pino';
 import { env } from '../config/env.js';
+import { redactSecrets } from '../utils/crypto.js';
 
+const knownEnvSecrets = String(env.GEMINI_API_KEYS || '').replaceAll(String.fromCharCode(10), ',').split(',').concat(env.GEMINI_API_KEY || '').filter(value => value.length >= 8);
+const secretPaths = [
+  'req.headers.authorization','req.headers.cookie','password','token','apiKey',
+  'api_key','key','encrypted_key','secret','botToken','GEMINI_API_KEY','GEMINI_API_KEYS'
+];
 export const logger = pino({
   level: env.LOG_LEVEL,
-  redact: {
-    paths: [
-      'req.headers.authorization',
-      'req.headers.cookie',
-      'password',
-      'token',
-      'apiKey',
-      'secret',
-      'botToken'
-    ],
-    censor: '[REDACTED]'
+  redact: { paths: secretPaths, censor: '[REDACTED]' },
+  serializers: {
+    err(error) {
+      if (!error) return error;
+      return { type: error.name, message: redactSecrets(error.message), stack: redactSecrets(error.stack) };
+    },
+    req(req) {
+      return { id: req.id, method: req.method, url: redactSecrets(req.url), remoteAddress: req.remoteAddress };
+    }
   },
   base: undefined,
-  timestamp: pino.stdTimeFunctions.isoTime
+  timestamp: pino.stdTimeFunctions.isoTime,
+  hooks: { logMethod(args, method) {
+    const seen = new WeakSet();
+    const sanitize = value => {
+      if (typeof value === 'string') return redactSecrets(value, knownEnvSecrets);
+      if (!value || typeof value !== 'object') return value;
+      if (seen.has(value)) return '[Circular]';
+      seen.add(value);
+      if (value instanceof Error) return { name:value.name, message:redactSecrets(value.message,knownEnvSecrets), stack:redactSecrets(value.stack,knownEnvSecrets) };
+      if (Array.isArray(value)) return value.map(sanitize);
+      return Object.fromEntries(Object.entries(value).map(([key,item]) => [key,sanitize(item)]));
+    };
+    return method.apply(this, args.map(sanitize));
+  }}
 });

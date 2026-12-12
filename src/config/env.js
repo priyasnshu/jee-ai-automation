@@ -10,8 +10,12 @@ const schema = z.object({
  REDIS_URL: z.string().url().default('redis://127.0.0.1:6379'),
  SESSION_SECRET: z.string().min(32), SESSION_TTL_HOURS: num(12), REMEMBER_ME_TTL_DAYS: num(30),
  ADMIN_EMAIL: z.string().email(), ADMIN_PASSWORD: z.string().optional().default(''),
- GEMINI_API_KEY: z.string().optional().default(''), GEMINI_MODEL: z.string().optional().default(''),
+ GEMINI_API_KEY: z.string().optional().default(''), GEMINI_API_KEYS: z.string().optional().default(''),
+ GEMINI_MODEL: z.string().optional().default(''), GEMINI_MODEL_CHAIN: z.string().optional().default(''),
  GEMINI_VISION_MODEL: z.string().optional().default(''),
+ AI_ENCRYPTION_SECRET: z.string().optional().default(''),
+ AI_LIMITS_JSON: z.string().optional().default('{"default":{"rpm":5,"tpm":100000,"rpd":100}}'),
+ AI_QUOTA_RESET_TZ: z.string().default('America/Los_Angeles'),
  SECONDARY_VERIFIER_PROVIDER: z.enum(['openai','gemini','none']).default('openai'),
  OPENAI_API_KEY: z.string().optional().default(''), OPENAI_VISION_MODEL: z.string().optional().default('gpt-4.1'),
  DIAGRAM_APPROVAL_THRESHOLD: z.coerce.number().min(0.5).max(1).default(0.9),
@@ -34,6 +38,21 @@ const schema = z.object({
  if (value.AUTH_REQUIRED && value.ADMIN_PASSWORD.length < 12) {
   ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['ADMIN_PASSWORD'], message: 'ADMIN_PASSWORD must be at least 12 characters when AUTH_REQUIRED is true.' });
  }
+ try {
+  const tz = new Intl.DateTimeFormat('en-US', { timeZone: value.AI_QUOTA_RESET_TZ });
+  tz.format(new Date());
+ } catch {
+  ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['AI_QUOTA_RESET_TZ'], message: 'AI_QUOTA_RESET_TZ must be a valid IANA timezone.' });
+ }
+ try {
+  const limits = JSON.parse(value.AI_LIMITS_JSON);
+  if (!limits || typeof limits !== 'object' || Array.isArray(limits)) throw new Error('object required');
+  for (const [model, entry] of Object.entries(limits)) {
+   if (!entry || typeof entry !== 'object' || ['rpm','tpm','rpd'].some(k => entry[k] !== undefined && (!Number.isFinite(Number(entry[k])) || Number(entry[k]) <= 0))) throw new Error(`invalid limits for ${model}`);
+  }
+ } catch {
+  ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['AI_LIMITS_JSON'], message: 'AI_LIMITS_JSON must be a JSON object of positive rpm/tpm/rpd limits.' });
+ }
 });
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {
@@ -41,5 +60,9 @@ if (!parsed.success) {
  console.error(parsed.error.flatten().fieldErrors);
  process.exit(1);
 }
-export const env = parsed.data;
+export const env = {
+ ...parsed.data,
+ GEMINI_MODEL_CHAIN: [...new Set(parsed.data.GEMINI_MODEL_CHAIN.replaceAll(String.fromCharCode(10), ',').split(',').map(v => v.trim()).filter(Boolean))],
+ AI_LIMITS: JSON.parse(parsed.data.AI_LIMITS_JSON)
+};
 export const isProduction = env.NODE_ENV === 'production';
