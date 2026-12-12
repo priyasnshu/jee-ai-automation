@@ -71,3 +71,24 @@ export const DuplicateAdjudicationSchema = z.object({
     reason: z.string().trim().min(1).max(1000)
   })).max(200)
 }).strict();
+
+export const ExtractionV2QuestionSchema = z.object({
+ id:z.string().max(100).nullable().default(null),
+ source:z.object({pdf:z.string().max(500),pages:z.array(z.number().int().positive()).min(1).max(20)}).strict(),
+ subject:z.enum(['physics','chemistry','mathematics','other']).default('other'),
+ chapter:z.string().max(500).nullable().default(null),topic:z.string().max(500).nullable().default(null),
+ type:z.enum(['single_mcq','multi_mcq','integer','numerical','subjective']),
+ statement_latex:z.string().max(30000).default(''),statement_plain:z.string().max(30000).default(''),
+ options:z.array(z.string().max(3000)).max(8).default([]),
+ figure_refs:z.array(z.object({label:z.string().max(100).nullable().default(null),page:z.number().int().positive(),box_2d:z.tuple([z.number(),z.number(),z.number(),z.number()]),description:z.string().max(1000).default('')}).strict()).max(20).default([]),
+ teacher_answer:z.string().max(4000).nullable().default(null),teacher_solution_latex:z.string().max(12000).nullable().default(null),
+ solved_answer:z.string().max(4000).nullable().default(null),answer_source:z.enum(['teacher','solved']).nullable().default(null),
+ per_field_confidence:z.record(z.string(),z.number().min(0).max(1)).default({}),flags:z.array(z.string().max(300)).max(40).default([]),
+ reconstructed_stem:z.string().max(20000).nullable().default(null),hinglish_original:z.string().max(20000).nullable().default(null),
+ english_translation:z.string().max(20000).nullable().default(null),external_number:z.string().max(80).nullable().default(null),
+ teacher_markings:z.array(z.object({type:z.enum(['tick','circle','correction','strike_through','other']),target:z.string().max(1000),text:z.string().max(2000).nullable().default(null)}).strict()).max(30).default([])
+}).strict().superRefine((q,ctx)=>{
+ if(q.answer_source==='teacher'&&!q.teacher_answer)ctx.addIssue({code:'custom',path:['teacher_answer'],message:'Teacher source requires teacher_answer'});
+ if(q.answer_source==='solved'&&!q.solved_answer)ctx.addIssue({code:'custom',path:['solved_answer'],message:'Solved source requires solved_answer'});
+ if(q.reconstructed_stem&&!q.flags.includes('reconstructed_stem'))ctx.addIssue({code:'custom',path:['flags'],message:'Reconstructed stem must be flagged'});
+});

@@ -26,3 +26,16 @@ test('variant dedupe never merges differing physical condition or numeric expres
  const r=dedupeQuestionsV2([{id:'a',statement_plain:'A block moves on rough surface length l',figure_refs:[]},{id:'b',statement_plain:'A block moves on rough surface length l + x',figure_refs:[]}]);
  assert.equal(r.length,2);assert.equal(r[0].variant_group_id,r[1].variant_group_id);assert.ok(r.every(q=>q.flags.includes('variant_detected')));
 });
+
+test('Stage C schema preserves teacher answer, solved fallback, Hinglish and reconstructed stems',async()=>{
+ const {ExtractionV2QuestionSchema}=await import('../src/services/questions/schemas.js');
+ const base={source:{pdf:'jee.pdf',pages:[2]},type:'subjective',statement_latex:'',statement_plain:'Question text',options:[],figure_refs:[],teacher_answer:'B',teacher_solution_latex:null,solved_answer:'B',answer_source:'teacher',per_field_confidence:{answer:.95},flags:[],reconstructed_stem:null,hinglish_original:'yeh kya hai',english_translation:'what is this',teacher_markings:[{type:'tick',target:'option B',text:null}]};
+ const teacher=ExtractionV2QuestionSchema.parse(base);assert.equal(teacher.teacher_answer,'B');assert.equal(teacher.hinglish_original,'yeh kya hai');assert.equal(teacher.english_translation,'what is this');
+ const solved=ExtractionV2QuestionSchema.parse({...base,teacher_answer:null,answer_source:'solved'});assert.equal(solved.answer_source,'solved');
+ const reconstructed=ExtractionV2QuestionSchema.parse({...base,reconstructed_stem:'Reconstructed stem',flags:['reconstructed_stem']});assert.ok(reconstructed.flags.includes('reconstructed_stem'));
+});
+test('Stage D invokes targeted reconciliation callback on mismatch',async()=>{
+ const {reconcileWithTargetedRetry}=await import('../src/services/pdf/extraction-v2.service.js');
+ let calls=0;const result=await reconcileWithTargetedRetry({items:[{question_number:'1',first_eight_words:'Find force now',option_count:4,mentions_figure:false}]},[],1,async()=>{calls++;return {questions:[]};});
+ assert.equal(calls,1);assert.equal(result.ok,false);
+});
