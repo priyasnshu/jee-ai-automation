@@ -155,4 +155,4 @@ test('SVG redraw label extraction reads text nodes without executing markup', ()
   const labels=extractSvgTextLabels('<svg xmlns="http://www.w3.org/2000/svg"><text>A &amp; B</text><text><tspan>u=0</tspan></text></svg>');
   assert.deepEqual(labels,['A & B','u=0']);
 });
-\ntest.after(() => rmSync(tempDir,{recursive:true,force:true}));
+test.after(() => rmSync(tempDir,{recursive:true,force:true}));
