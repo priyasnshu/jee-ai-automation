@@ -22,7 +22,16 @@ const app = createApp();
 const server = createServer(app);
 
 server.listen(env.PORT, env.HOST, () => {
-  logger.info({ host: env.HOST, port: env.PORT, embeddedWorker }, 'API server started');
+  const memoryUsage = process.memoryUsage();
+  logger.info({
+    host: env.HOST,
+    port: env.PORT,
+    embeddedWorker,
+    memory: {
+      rssMb: Math.round(memoryUsage.rss / 1024 / 1024 * 10) / 10,
+      heapUsedMb: Math.round(memoryUsage.heapUsed / 1024 / 1024 * 10) / 10
+    }
+  }, 'API server started');
 });
 
 let shuttingDown = false;
