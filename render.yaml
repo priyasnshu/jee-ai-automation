@@ -35,24 +35,44 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_API_KEYS
+        sync: false
       - key: GEMINI_MODEL
+        sync: false
+      - key: GEMINI_MODEL_CHAIN
         sync: false
       - key: GEMINI_VISION_MODEL
         sync: false
       - key: SECONDARY_VERIFIER_PROVIDER
-        value: openai
+        sync: false
       - key: OPENAI_API_KEY
         sync: false
+      - key: AI_ENCRYPTION_SECRET
+        sync: false
+      - key: KEY_ENCRYPTION_SECRET
+        sync: false
+      - key: AI_LIMITS_JSON
+        value: '{"default":{"rpm":5,"tpm":100000,"rpd":100}}'
+      - key: AI_QUOTA_RESET_TZ
+        value: America/Los_Angeles
       - key: OPENAI_VISION_MODEL
-        value: gpt-4.1
+        sync: false
       - key: DIAGRAM_APPROVAL_THRESHOLD
         value: "0.90"
+      - key: VERIFICATION_THRESHOLD
+        value: "0.90"
+      - key: RELEASE_THRESHOLD
+        value: "0.90"
+      - key: MAX_RELEASE_ROUNDS
+        value: "3"
+      - key: VERIFICATION_WEIGHTS_JSON
+        value: '{"s1":0.30,"s2":0.30,"s4":0.10,"s5":0.15,"s6":0.15}'
       - key: MAX_DIAGRAM_RETRIES
         value: "3"
       - key: ENABLE_PDF_COMPILATION
         value: "true"
       - key: PDF_RENDER_DPI
-        value: "180"
+        value: "200"
       - key: PDF_WORKER_CONCURRENCY
         value: "3"
       - key: TELEGRAM_BOT_TOKEN
