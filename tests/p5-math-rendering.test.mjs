@@ -46,15 +46,15 @@ const cases = [
   ['\\Delta', 'Δ'], ['\\Omega', 'Ω'], ['\\Theta', 'Θ'], ['\\Pi', 'Π'],
   ['\\Sigma', 'Σ'], ['\\Phi', 'Φ'], ['\\Psi', 'Ψ'], ['\\Lambda', 'Λ'],
   ['\\Gamma', 'Γ'],
-  ['a\\cdot b', 'a·b'], ['a\\times b', 'a×b'], ['a\\div b', 'a÷b'],
-  ['a\\pm b', 'a±b'], ['a\\mp b', 'a∓b'], ['x\\leq y', 'x≤y'],
-  ['x\\geq y', 'x≥y'], ['x\\neq y', 'x≠y'], ['x\\approx y', 'x≈y'],
-  ['a\\equiv b', 'a≡b'], ['F\\propto r', 'F∝r'], ['\\infty', '∞'],
-  ['x\\to y', 'x→y'], ['x\\leftarrow y', 'x←y'], ['x\\leftrightarrow y', 'x↔y'],
-  ['A\\Rightarrow B', 'A⇒B'], ['\\sum_{i=1}^{n} i', '∑ᵢ₌₁ⁿi'],
+  ['a\\cdot b', 'a· b'], ['a\\times b', 'a× b'], ['a\\div b', 'a÷ b'],
+  ['a\\pm b', 'a± b'], ['a\\mp b', 'a∓ b'], ['x\\leq y', 'x≤ y'],
+  ['x\\geq y', 'x≥ y'], ['x\\neq y', 'x≠ y'], ['x\\approx y', 'x≈ y'],
+  ['a\\equiv b', 'a≡ b'], ['F\\propto r', 'F∝ r'], ['\\infty', '∞'],
+  ['x\\to y', 'x→ y'], ['x\\leftarrow y', 'x← y'], ['x\\leftrightarrow y', 'x↔ y'],
+  ['A\\Rightarrow B', 'A⇒ B'], ['\\sum_{i=1}^{n} i', '∑ᵢ₌₁ⁿi'],
   ['\\int_0^1 x\\,dx', '∫₀¹x dx'], ['\\partial x', '∂x'], ['\\nabla V', '∇V'],
   ['90^\\circ', '90°'], ['\\degree', '°'], ['\\angle ABC', '∠ABC'],
-  ['a\\perp b', 'a⊥b'], ['a\\parallel b', 'a∥b'],
+  ['a\\perp b', 'a⊥ b'], ['a\\parallel b', 'a∥ b'],
   ['\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}', '(a , b ; c , d)'],
   ['\\begin{bmatrix}1&0\\\\0&1\\end{bmatrix}', '[1 , 0 ; 0 , 1]'],
   ['\\left(x+1\\right)', '(x+1)'],
@@ -76,7 +76,68 @@ test('latexToUnicode has at least 60 deterministic regression snippets', () => {
 });
 
 test('math utility exposes the deterministic converter for plain-text paths', () => {
-  assert.equal(normalizeMathText('Energy is $E=mc^2$').text, 'Energy is E=mc²');
+  assert.equal(normalizeMathText('Energy is $E=mc^2
+});
+
+test('buildPrintableHtml emits KaTeX markup and references only local KaTeX assets', () => {
+  const html = buildPrintableHtml({
+    title: 'Math paper',
+    items: [{
+      id: 'q1',
+      question_text: 'Solve $x^2+1=0$ and \\(\\alpha\\leq\\beta\\).',
+      latex_text: '\\frac{1}{2}',
+      options: ['\\sqrt{x}'],
+      status: 'source_error_suspected',
+      source_error_note: 'Independent result: $x=2$.'
+    }],
+    includeAnswerKey: true
+  });
+  assert.match(html, /class="katex/);
+  assert.match(html, /node_modules\/katex\/dist\/katex\.min\.css/);
+  assert.match(html, /file:\/\//);
+  assert.doesNotMatch(html, /https:\/\//);
+  assert.match(html, /source-error-note/);
+});
+
+test('raw-LaTeX PDF audit detects every prohibited command and delimiter case', () => {
+  for (const value of ['Equation \\frac{1}{2}', 'Area \\sqrt{x}', '\\begin{matrix}a\\end{matrix}', '\\left(x\\right)', 'formula $$ x $$', 'unmatched $']) {
+    assert.equal(detectRawLatexInPdfText(value), true, 'must reject: ' + value);
+  }
+  assert.equal(detectRawLatexInPdfText('Clean text: x = 2, area is 12 cm.'), false);
+  assert.equal(detectRawLatexInPdfText('Balanced currency $5 and $10.'), false);
+});
+).text, 'Energy is E=mc²');
+  assert.equal(normalizeMathText('Energy is $E=mc^2
+});
+
+test('buildPrintableHtml emits KaTeX markup and references only local KaTeX assets', () => {
+  const html = buildPrintableHtml({
+    title: 'Math paper',
+    items: [{
+      id: 'q1',
+      question_text: 'Solve $x^2+1=0$ and \\(\\alpha\\leq\\beta\\).',
+      latex_text: '\\frac{1}{2}',
+      options: ['\\sqrt{x}'],
+      status: 'source_error_suspected',
+      source_error_note: 'Independent result: $x=2$.'
+    }],
+    includeAnswerKey: true
+  });
+  assert.match(html, /class="katex/);
+  assert.match(html, /node_modules\/katex\/dist\/katex\.min\.css/);
+  assert.match(html, /file:\/\//);
+  assert.doesNotMatch(html, /https:\/\//);
+  assert.match(html, /source-error-note/);
+});
+
+test('raw-LaTeX PDF audit detects every prohibited command and delimiter case', () => {
+  for (const value of ['Equation \\frac{1}{2}', 'Area \\sqrt{x}', '\\begin{matrix}a\\end{matrix}', '\\left(x\\right)', 'formula $$ x $$', 'unmatched $']) {
+    assert.equal(detectRawLatexInPdfText(value), true, 'must reject: ' + value);
+  }
+  assert.equal(detectRawLatexInPdfText('Clean text: x = 2, area is 12 cm.'), false);
+  assert.equal(detectRawLatexInPdfText('Balanced currency $5 and $10.'), false);
+});
+).statement_plain, 'Energy is E=mc²');
 });
 
 test('buildPrintableHtml emits KaTeX markup and references only local KaTeX assets', () => {
