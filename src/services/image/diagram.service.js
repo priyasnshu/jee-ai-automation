@@ -138,7 +138,7 @@ export async function generateDiagram({ executionId, question, diagramType, reas
       ocrLabels,
       stemText: question.question_text,
       renderMode: 'svg_redraw',
-      edgeOverlapScore: question.diagram_edge_overlap_score ?? null,
+      edgeOverlapScore: null,
       threshold: APPROVAL_THRESHOLD()
     });
   }
