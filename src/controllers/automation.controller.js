@@ -137,7 +137,7 @@ export function pdfExecution(req, res) {
     q.diagram = db.prepare('SELECT id,diagram_type,provider,model,created_at FROM diagrams WHERE question_id=? ORDER BY created_at DESC LIMIT 1').get(q.id) || null;
   }
   const files = db.prepare('SELECT id,original_name,size_bytes,mime_type,page_count,extraction_status,extraction_error,sha256 FROM uploaded_files WHERE execution_id=? ORDER BY created_at').all(req.params.id);
-  res.json({ execution: row, summary, files, questions });
+  res.json({ execution: row, summary, files, questions, release: ownedReleaseReport(req.params.id, req.auth.user_id) || null });
 }
 
 function safeJson(value, fallback) {
@@ -274,12 +274,20 @@ export function diagramReviews(req,res) {
 export function pdfEstimate(req, res, next) {
   try {
     const body=req.body||{};
-    if(!Array.isArray(body.fileIds)||body.fileIds.length>20||body.fileIds.some(id=>typeof id!=='string'||!id.trim()))
-      return res.status(400).json({error:'validation_error',message:'fileIds must be an array of at most 20 file IDs.'});
+    if(!Array.isArray(body.fileIds)||body.fileIds.length>30||body.fileIds.some(id=>typeof id!=='string'||!id.trim()))
+      return res.status(400).json({error:'validation_error',message:'fileIds must be an array of at most 30 file IDs.'});
     const files=getUserFiles(req.auth.user_id,body.fileIds);
     if(files.length!==body.fileIds.length)return res.status(400).json({error:'invalid_files',message:'One or more files do not belong to your account.'});
     const totalPages=body.totalPages ?? files.reduce((sum,file)=>sum+Number(file.page_count||0),0);
     const estimate=estimatePdfProcessing({totalPages,passes:body.passes??3,slowMode:body.slowMode===true});
     return res.json({estimate});
   } catch(error) { return next(error); }
+}
+
+export async function latestPdfBenchmark(req,res,next){
+ try{const {readFile}=await import('node:fs/promises');const {default:path}=await import('node:path');let raw;
+ try{raw=await readFile(path.resolve(process.cwd(),'docs','benchmark-latest.json'),'utf8');}
+ catch(error){if(error.code==='ENOENT')return res.json({available:false,message:'No benchmark run recorded yet.'});throw error;}
+ let benchmark;try{benchmark=JSON.parse(raw);}catch{return res.status(500).json({available:false,message:'The saved benchmark summary is invalid JSON.'});}
+ return res.json({available:true,benchmark});}catch(error){return next(error);}
 }

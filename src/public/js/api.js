@@ -36,3 +36,13 @@ export async function finalizePdfExecution(id) { return request(`/api/pdf/execut
 export async function pdfAudit(id) { return request(`/api/pdf/executions/${encodeURIComponent(id)}/audit`); }
 export async function diagramReviews(id) { return request(`/api/pdf/diagrams/${encodeURIComponent(id)}/reviews`); }
 export function compiledPdfUrl(id) { return `/api/pdf/executions/${encodeURIComponent(id)}/compiled-pdf`; }
+
+export async function aiKeys(){return request('/api/ai/keys');}
+export async function aiHealth(){return request('/api/ai/health');}
+export async function addAiKey(body){return request('/api/ai/keys',{method:'POST',body:JSON.stringify(body)});}
+export async function updateAiKey(id,body){return request(`/api/ai/keys/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(body)});}
+export async function deleteAiKey(id){return request(`/api/ai/keys/${encodeURIComponent(id)}`,{method:'DELETE'});}
+export async function testAiKey(id){return request(`/api/ai/keys/${encodeURIComponent(id)}/test`,{method:'POST'});}
+export async function estimatePdf(body){return request('/api/pdf/estimate',{method:'POST',body:JSON.stringify(body)});}
+export async function processPdf(body){return request('/api/pdf/process',{method:'POST',body:JSON.stringify(body)});}
+export async function latestBenchmark(){return request('/api/pdf/benchmark/latest');}
