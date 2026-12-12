@@ -15,6 +15,13 @@ const execFileAsync = promisify(execFile);
 const MAX_BUFFER = 12 * 1024 * 1024;
 const bool = value => value ? 1 : 0;
 
+export function detectRawLatexInPdfText(text) {
+  const source = String(text ?? '');
+  if (/\\(?:frac|sqrt|begin|left|right)\b|\$\$/i.test(source)) return true;
+  const unescapedDollars = source.replace(/\\\$/g, '').match(/\$/g) || [];
+  return unescapedDollars.length % 2 === 1;
+}
+
 async function pdfInfo(pdfPath) {
   const { stdout } = await execFileAsync('pdfinfo', [pdfPath], { timeout: 30000, maxBuffer: 1024 * 1024, windowsHide: true });
   const match = stdout.match(/^Pages:\s+(\d+)$/m);
@@ -68,7 +75,7 @@ export async function auditCompiledPdf({ executionId, compiledPdfId } = {}) {
   const manifest = manifestFrom(compiled);
   const pdfPath = path.resolve(compiled.file_path);
   const issues = [];
-  let structuralOk = false; let contentOk = false; let visualOk = false; let diagramsOk = false;
+  let structuralOk = false; let contentOk = false; let visualOk = false; let diagramsOk = false; let mathRenderingOk = true;
   let pageCount = 0; let pagesInspected = 0;
 
   // Layer A — file signature and Poppler structural metadata.
@@ -86,6 +93,11 @@ export async function auditCompiledPdf({ executionId, compiledPdfId } = {}) {
   try {
     if (!structuralOk) throw new Error('Skipped content extraction because structural validation failed.');
     const extracted = await extractPdfText(pdfPath);
+    const rawLatexDetected = detectRawLatexInPdfText(extracted);
+    if (rawLatexDetected) {
+      mathRenderingOk = false;
+      issues.push({ layer: 'B', category: 'math_rendering', severity: 'critical', description: 'Raw LaTeX commands or unmatched math delimiters remain in extracted PDF text.' });
+    }
     const markers = Array.isArray(manifest.expectedQuestionMarkers) ? manifest.expectedQuestionMarkers : [];
     const missing = markers.filter(marker => !extracted.includes(String(marker)));
     contentOk = markers.length === (manifest.expectedQuestionIds ?? []).length && missing.length === 0;
@@ -144,12 +156,12 @@ export async function auditCompiledPdf({ executionId, compiledPdfId } = {}) {
   }
 
   // Layer E — strict conjunction; no weighted average can bypass a failed layer.
-  const completionGatePassed = structuralOk && contentOk && visualOk && diagramsOk;
-  const status = completionGatePassed ? 'passed' : (!structuralOk || !contentOk || !diagramsOk ? 'failed' : 'needs_review');
-  const overallScore = [structuralOk, contentOk, visualOk, diagramsOk].filter(Boolean).length / 4;
+  const completionGatePassed = structuralOk && contentOk && visualOk && diagramsOk && mathRenderingOk;
+  const status = completionGatePassed ? 'passed' : (!structuralOk || !contentOk || !diagramsOk || !mathRenderingOk ? 'failed' : 'needs_review');
+  const overallScore = [structuralOk, contentOk, visualOk, diagramsOk, mathRenderingOk].filter(Boolean).length / 5;
   const report = {
     layers: { A: { structural_ok: structuralOk, page_count: pageCount }, B: { content_reconciled: contentOk, expected_markers: manifest.expectedQuestionMarkers?.length ?? 0 },
-      C: { visual_ok: visualOk, pages_inspected: pagesInspected, expected_pages: pageCount }, D: { diagrams_ok: diagramsOk } },
+      C: { visual_ok: visualOk, pages_inspected: pagesInspected, expected_pages: pageCount }, D: { diagrams_ok: diagramsOk }, F: { math_rendering_ok: mathRenderingOk } },
     completion_gate_passed: completionGatePassed, overall_score: overallScore, status, issues
   };
   const auditId = internalId('audit');
