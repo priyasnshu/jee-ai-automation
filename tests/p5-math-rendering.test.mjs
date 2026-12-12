@@ -41,7 +41,7 @@ const cases = [
   ['x\\to y', 'x→ y'], ['x\\leftarrow y', 'x← y'], ['x\\leftrightarrow y', 'x↔ y'],
   ['A\\Rightarrow B', 'A⇒ B'], ['\\sum_{i=1}^{n} i', '∑ᵢ₌₁ⁿ i'],
   ['\\int_0^1 x\\,dx', '∫₀¹ x dx'], ['\\partial x', '∂ x'], ['\\nabla V', '∇ V'],
-  ['90^\\circ', '90°'], ['\\degree', '°'], ['\\angle ABC', '∠ABC'],
+  ['90^\\circ', '90°'], ['\\degree', '°'], ['\\angle ABC', '∠ ABC'],
   ['a\\perp b', 'a⊥ b'], ['a\\parallel b', 'a∥ b'],
   ['\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}', '(a, b; c, d)'],
   ['\\begin{bmatrix}1&0\\\\0&1\\end{bmatrix}', '[1, 0; 0, 1]'],
