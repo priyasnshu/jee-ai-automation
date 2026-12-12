@@ -58,3 +58,21 @@ export async function renderCompiledPdfForAudit({ pdfPath, outputDir, pageCount,
  positiveInteger(pageCount, 'pageCount');
  return renderPdfPagesToImages({ pdfPath, outputDir, startPage: 1, pageCount, dpi });
 }
+
+export function box2dToPixels({box2d,width,height}){
+ if(!Array.isArray(box2d)||box2d.length!==4||!box2d.every(Number.isFinite))throw new TypeError('box2d must be [ymin,xmin,ymax,xmax].');
+ positiveInteger(width,'width');positiveInteger(height,'height');
+ const [ymin,xmin,ymax,xmax]=box2d,clamp=(v,max)=>Math.max(0,Math.min(max,Math.round(v*max/1000)));
+ const x=clamp(xmin,width),y=clamp(ymin,height),right=clamp(xmax,width),bottom=clamp(ymax,height);
+ if(right<=x||bottom<=y)throw new RangeError('box2d must describe a non-empty crop.');
+ return {x,y,width:right-x,height:bottom-y};
+}
+export async function renderPdfRegionCrop({pdfPath,outputDir,pageNumber,box2d,pageWidth,pageHeight,dpi=300}){
+ if(typeof pdfPath!=='string'||!pdfPath.trim()||typeof outputDir!=='string'||!outputDir.trim())throw new TypeError('pdfPath and outputDir are required.');
+ positiveInteger(pageNumber,'pageNumber');positiveInteger(dpi,'dpi');
+ const crop=box2dToPixels({box2d,width:pageWidth,height:pageHeight}),source=path.resolve(pdfPath),destination=path.resolve(outputDir);
+ await fs.access(source);await fs.mkdir(destination,{recursive:true});
+ const prefix=path.join(destination,'region-'+randomUUID());
+ await execFileAsync('pdftoppm',['-f',String(pageNumber),'-l',String(pageNumber),'-r',String(dpi),'-x',String(crop.x),'-y',String(crop.y),'-W',String(crop.width),'-H',String(crop.height),'-singlefile','-png',source,prefix],{timeout:120000,maxBuffer:MAX_BUFFER,windowsHide:true});
+ const imagePath=prefix+'.png';await fs.access(imagePath);return {imagePath,pageNumber,renderDpi:dpi,...crop};
+}

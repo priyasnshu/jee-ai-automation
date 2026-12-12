@@ -20,7 +20,7 @@ const schema = z.object({
  OPENAI_API_KEY: z.string().optional().default(''), OPENAI_VISION_MODEL: z.string().optional().default('gpt-4.1'),
  DIAGRAM_APPROVAL_THRESHOLD: z.coerce.number().min(0.5).max(1).default(0.9),
  MAX_DIAGRAM_RETRIES: num(3), ENABLE_PDF_COMPILATION: boolString.default('true'),
- PDF_RENDER_DPI: num(180), PDF_WORKER_CONCURRENCY: num(3),
+ PDF_RENDER_DPI: num(200), PDF_WORKER_CONCURRENCY: num(3),
  TELEGRAM_BOT_TOKEN: z.string().optional().default(''), TELEGRAM_CHANNEL_ID: z.string().optional().default(''),
  GOOGLE_CLIENT_ID: z.string().optional().default(''), GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
  GOOGLE_REDIRECT_URI: z.string().optional().default(''), SEARCH_PROVIDER: z.string().optional().default(''),
