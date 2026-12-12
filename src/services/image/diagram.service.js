@@ -143,6 +143,8 @@ export async function generateDiagram({ executionId, question, diagramType, reas
     });
   }
   const approvalStatus = final.score.approved && diagramV2.approved ? 'approved' : 'needs_review';
+  db.prepare('UPDATE diagram_reviews SET hard_check_failures_json=?,decision=? WHERE diagram_id=? AND attempt_number=?')
+    .run(json(diagramV2.hardFailures ?? []), approvalStatus, id, final.attempt);
   const renderMode = diagramV2.renderMode ?? 'svg_redraw';
   db.prepare(`UPDATE diagrams SET file_path=?,svg_path=?,engine=?,spec_json=?,tool_export_json=?,approval_score=?,approval_status=?,attempt_count=?,provider=?,model=?,prompt=?,render_mode=?,box_2d_json=?,crop_path=?,cleaned_crop_path=?,ocr_labels_json=?,edge_overlap_score=?,label_loss_flags_json=? WHERE id=?`)
     .run(diagramV2.filePath ?? filePath, filePath, engine, json(final.spec), json(final.toolExport), final.score.weighted, approvalStatus, final.attempt,
