@@ -7,6 +7,7 @@ import { internalId } from '../../utils/ids.js';
 import { safeJsonParse, json } from '../../utils/json.js';
 import { isPdfFile } from '../../utils/files.js';
 import { buildPrintableHtml, buildPureNodePdf } from './pdf.pure.js';
+import { latexToUnicode } from '../../utils/math.js';
 import { sanitizeSvg } from '../image/diagram.router.js';
 import { logger } from '../logger.js';
 
@@ -19,6 +20,8 @@ async function renderHtmlToPdf(htmlPath, pdfPath) {
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 1800 } });
     await page.goto(`file://${path.resolve(htmlPath)}`, { waitUntil: 'load', timeout: 30000 });
+    await page.emulateMedia({ media: 'print' });
+    await page.evaluate(() => document.fonts.ready);
     await page.pdf({ path: pdfPath, format: 'A4', printBackground: true, preferCSSPageSize: true, margin: { top: '18mm', right: '18mm', bottom: '18mm', left: '18mm' } });
     return 'playwright';
   } finally { await browser?.close().catch(() => {}); }
@@ -51,7 +54,7 @@ export async function compileUnifiedPdf({ executionId, includeAnswerKey = true }
   }
   const items = questions.map(q => {
     const diagram = approvedByQuestion.get(q.id);
-    return { ...q, options: safeJsonParse(q.options_json, []), diagram_id: diagram?.id ?? null, diagram_svg_path: diagram?.svg_path ?? null };
+    return { ...q, statement_plain: latexToUnicode(q.latex_text || q.question_text || ''), options: safeJsonParse(q.options_json, []), diagram_id: diagram?.id ?? null, diagram_svg_path: diagram?.svg_path ?? null };
   });
   const markers = questions.map(q => `QUESTION_MARKER:${q.id}`);
   const manifest = {
