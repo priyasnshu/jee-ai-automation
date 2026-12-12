@@ -181,7 +181,7 @@ export function getAiQuotaSnapshot(model = env.GEMINI_MODEL) {
     const used = key.rpd_day_bucket === dayBucket() ? Number(key.rpd_used || 0) : 0;
     return sum + Math.max(0, limits.rpd - used);
   }, 0);
-  const healthyKeys = keys.filter(key => key.status === 'healthy' && Number(key.rpm_used || 0) < limits.rpm).length;
+  const healthyKeys = keys.filter(key => key.status === 'healthy' && Number(key.rpm_used || 0) < limits.rpm && (key.rpd_day_bucket === dayBucket() ? Number(key.rpd_used || 0) : 0) < limits.rpd).length;
   const coolingKeys = keys.filter(key => key.status === 'cooling' && (!key.cooldown_until || Date.parse(key.cooldown_until) > now));
   const coolingUntil = coolingKeys.map(key => Date.parse(key.cooldown_until)).filter(Number.isFinite);
   return { model, healthyKeys, coolingKeys: coolingKeys.length, disabledKeys: keys.filter(key => key.status === 'disabled').length,
