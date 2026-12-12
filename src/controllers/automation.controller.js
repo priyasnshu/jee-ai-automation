@@ -43,7 +43,7 @@ export async function runAutomation(req, res) {
     priority: 'normal'
   });
   if (parsed.data.branch === 'pdf_questions') {
-    const totalPages = files.reduce((sum, file) => sum + Number(file.page_count || 0), 0);
+    const totalPages = parsed.data.totalPages ?? files.reduce((sum, file) => sum + Number(file.page_count || 0), 0);
     const estimate = totalPages > 0 ? estimatePdfProcessing({ totalPages, passes: 3, slowMode: parsed.data.slowMode }) : null;
     getDb().prepare('UPDATE executions SET slow_mode=?,estimate_json=? WHERE id=?').run(parsed.data.slowMode ? 1 : 0, estimate ? JSON.stringify(estimate) : null, execution.id);
   }
