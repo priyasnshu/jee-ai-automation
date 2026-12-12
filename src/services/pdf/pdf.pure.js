@@ -1,5 +1,6 @@
 import katex from 'katex';
 import path from 'node:path';
+import { latexToUnicode } from '../../utils/latex-to-unicode.js';
 const XML_ESCAPE = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' };
 export function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => XML_ESCAPE[c]); }
 
@@ -44,13 +45,14 @@ function pdfDocument(pages) {
 }
 function itemLines(item, index) {
   const questionId = item.id ?? item.question_id ?? item.questionId ?? `item-${index + 1}`;
-  const lines = [`QUESTION_MARKER:${questionId}`, `${index + 1}. ${item.question_number ?? item.questionNumber ?? 'Question'}: ${item.question_text ?? item.questionText ?? item.text ?? ''}`];
-  if (item.latex_text) lines.push(`LaTeX: ${item.latex_text}`);
+  const questionText = latexToUnicode(item.statement_plain ?? item.question_text ?? item.questionText ?? item.text ?? '');
+  const lines = [`QUESTION_MARKER:${questionId}`, `${index + 1}. ${item.question_number ?? item.questionNumber ?? 'Question'}: ${questionText}`];
+  if (item.latex_text) lines.push(`Math: ${latexToUnicode(item.latex_text)}`);
   const subquestions = Array.isArray(item.subquestions) ? item.subquestions : (() => { try { return JSON.parse(item.subquestions_json || '[]'); } catch { return []; } })();
-  for (const sub of subquestions) lines.push(`  ${sub.label ?? ''} ${sub.question_text ?? ''}`);
+  for (const sub of subquestions) lines.push(`  ${sub.label ?? ''} ${latexToUnicode(sub.question_text ?? '')}`);
   const options = Array.isArray(item.options) ? item.options : (() => { try { return JSON.parse(item.options_json || '[]'); } catch { return []; } })();
-  for (const option of options) lines.push(`   ${typeof option === 'object' ? option.label ?? option.text ?? JSON.stringify(option) : option}`);
-  if (item.solution_text || item.solution) lines.push(`Solution: ${item.solution_text ?? item.solution}`);
+  for (const option of options) lines.push(`   ${latexToUnicode(typeof option === 'object' ? option.label ?? option.text ?? JSON.stringify(option) : option)}`);
+  if (item.solution_text || item.solution) lines.push(`Solution: ${latexToUnicode(item.solution_text ?? item.solution)}`);
   return lines.flatMap(line => wrap(line));
 }
 export function buildPureNodePdf({ title = 'Question Paper', subtitle = '', items = [], includeAnswerKey = true } = {}) {
@@ -65,10 +67,10 @@ export function buildPureNodePdf({ title = 'Question Paper', subtitle = '', item
   if (includeAnswerKey) {
     const key = ['ANSWER KEY & VERIFIED SOLUTIONS', ''];
     items.forEach((item, i) => {
-      key.push(...wrap(`${i + 1}. Answer: ${item.answer ?? item.verified_answer ?? 'Not provided'}`));
-      if (item.solution_text || item.solution) key.push(...wrap(`Verified solution: ${item.solution_text ?? item.solution}`));
+      key.push(...wrap(`${i + 1}. Answer: ${latexToUnicode(item.answer ?? item.verified_answer ?? 'Not provided')}`));
+      if (item.solution_text || item.solution) key.push(...wrap(`Verified solution: ${latexToUnicode(item.solution_text ?? item.solution)}`));
       const subs = Array.isArray(item.subquestions) ? item.subquestions : (() => { try { return JSON.parse(item.subquestions_json || '[]'); } catch { return []; } })();
-      for (const sub of subs) { key.push(...wrap(`  ${sub.label ?? ''} Answer: ${sub.answer ?? 'Not provided'}`)); if (sub.solution_text) key.push(...wrap(`  Verified solution: ${sub.solution_text}`)); }
+      for (const sub of subs) { key.push(...wrap(`  ${sub.label ?? ''} Answer: ${latexToUnicode(sub.answer ?? 'Not provided')}`)); if (sub.solution_text) key.push(...wrap(`  Verified solution: ${latexToUnicode(sub.solution_text)}`)); }
       key.push('');
     });
     for (let i = 0; i < key.length; i += 56) pages.push(key.slice(i, i + 56));
