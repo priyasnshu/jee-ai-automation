@@ -1,4 +1,10 @@
-import { evaluate } from 'mathjs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+let evaluateMath;
+function evaluate(...args) {
+  if (!evaluateMath) evaluateMath = require('mathjs').evaluate;
+  return evaluateMath(...args);
+}
 const cases = [
  {id:'mcq-p4',pages:[4],kind:'teacher_marked_mcq',stem:'Synthetic kinetic-energy question',options:['45 J','90 J','180 J','360 J'],teacher_marking:{type:'tick',target:'option 1'},teacher_answer:'1',answer_source:'teacher'},
  {id:'variant-p14',pages:[14],kind:'variant',variant_group_id:'rough-incline-l',expression:'l'},
