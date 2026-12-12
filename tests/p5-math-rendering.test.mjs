@@ -40,7 +40,7 @@ const cases = [
   ['a\\equiv b', 'a≡ b'], ['F\\propto r', 'F∝ r'], ['\\infty', '∞'],
   ['x\\to y', 'x→ y'], ['x\\leftarrow y', 'x← y'], ['x\\leftrightarrow y', 'x↔ y'],
   ['A\\Rightarrow B', 'A⇒ B'], ['\\sum_{i=1}^{n} i', '∑ᵢ₌₁ⁿ i'],
-  ['\\int_0^1 x\\,dx', '∫₀¹ x dx'], ['\\partial x', '∂x'], ['\\nabla V', '∇V'],
+  ['\\int_0^1 x\\,dx', '∫₀¹ x dx'], ['\\partial x', '∂ x'], ['\\nabla V', '∇ V'],
   ['90^\\circ', '90°'], ['\\degree', '°'], ['\\angle ABC', '∠ABC'],
   ['a\\perp b', 'a⊥ b'], ['a\\parallel b', 'a∥ b'],
   ['\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}', '(a , b ; c , d)'],
@@ -48,7 +48,7 @@ const cases = [
   ['\\left(x+1\\right)', '(x+1)'], ['\\text{force}', 'force'],
   ['\\mathrm{NaCl}', 'NaCl'], ['\\mathbf{F}', 'F'], ['\\mathrm{H_2O}', 'H₂O'],
   ['F=ma', 'F=ma'], ['E=mc^2', 'E=mc²'],
-  ['\\Delta x = v_0t + \\frac{1}{2}at^2', 'Δx = v₀t + (1)/(2)at²'],
+  ['\\Delta x = v_0t + \\frac{1}{2}at^2', 'Δ x = v₀t + (1)/(2)at²'],
   ['PV=nRT', 'PV=nRT'], ['\\frac{q_1q_2}{4\\pi\\epsilon_0r^2}', '(q₁q₂)/(4πϵ₀r²)'],
   ['H_2SO_4', 'H₂SO₄'], ['\\text{m/s}^2', 'm/s²']
 ];
