@@ -77,7 +77,7 @@
     }
   },
   "counts": {
-    "gold_items": 52,
+    "gold_items": 51,
     "expected": 30,
     "predicted": 30,
     "true_positive": 30,
