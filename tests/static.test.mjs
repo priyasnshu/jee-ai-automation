@@ -114,6 +114,7 @@ test('Phase 8 mobile inputs are 16px and sticky bar respects the desktop-only si
 
 test('Phase 8 touch targets, keyboard focus, responsive overflow and reduced motion are enforced', () => {
   const css = fs.readFileSync('src/public/css/app.css', 'utf8');
+  const phase8 = css.slice(css.indexOf('/* Phase 8'));
   assert.match(css, /button,\s*\[role="button"\],\s*\[role="tab"\][\s\S]*?min-height:\s*44px/);
   assert.match(css, /:focus-visible/);
   assert.match(css, /outline:\s*3px solid var\(--brand\)/);
@@ -121,8 +122,8 @@ test('Phase 8 touch targets, keyboard focus, responsive overflow and reduced mot
   assert.match(css, /overflow-wrap:\s*anywhere/);
   assert.match(css, /html, body\s*\{\s*overflow-x:\s*clip/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?animation:\s*none\s*!important;[\s\S]*?transition:\s*none\s*!important/);
-  assert.match(css, /:root\[data-theme='light'\]\s*\{[^}]*--border:\s*#898579/i);
-  assert.match(css, /:root\[data-theme='dark'\]\s*\{[^}]*--border:\s*#65758a/i);
+  assert.match(phase8, /:root\[data-theme='light'\]\s*\{[^}]*--border:\s*#898579/i);
+  assert.match(phase8, /:root\[data-theme='dark'\]\s*\{[^}]*--border:\s*#65758a/i);
 });
 
 
