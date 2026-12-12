@@ -13,6 +13,7 @@ function convert(s,depth=0){
    if(cmd==='sqrt'){let n='';if(s[i]==='['){const e=s.indexOf(']',i);if(e>=0){n=s.slice(i+1,e);i=e+1;}}const g=readGroup(s,i);i=g.end;o+=n?n+'√('+convert(g.value,depth+1)+')':'√('+convert(g.value,depth+1)+')';continue;}
    if(cmd==='begin'){const e=readGroup(s,i);i=e.end;const close='\\end{'+e.value+'}',z=s.indexOf(close,i);if(z>=0){const content=s.slice(i,z);i=z+close.length;if(/^(p|b|B|v|V)?matrix$/.test(e.value)){const rows=content.split(/\\\\/).map(r=>r.split('&').map(x=>convert(x.trim(),depth+1).trim()).join(' , '));const l=e.value==='bmatrix'||e.value==='Bmatrix'?'[':e.value==='vmatrix'?'|':e.value==='Vmatrix'?'‖':e.value==='pmatrix'?'(':'';const r=e.value==='bmatrix'||e.value==='Bmatrix'?']':e.value==='vmatrix'?'|':e.value==='Vmatrix'?'‖':e.value==='pmatrix'?')':'';o+=l+rows.join(' ; ')+r;}else o+=convert(content,depth+1);}continue;}
    if(cmd==='end'){const g=readGroup(s,i);i=g.end;continue;}
+   if(cmd==='angle'){while(i<s.length&&/\s/.test(s[i]))i++;o+='∠';continue;}
    if(['text','textrm','mathrm','mathbf','mathit','operatorname','mathcal','mathbb'].includes(cmd)){const g=readGroup(s,i);i=g.end;o+=convert(g.value,depth+1);continue;}
    if(['vec','overrightarrow','hat','bar','overline','underline'].includes(cmd)){const g=readGroup(s,i);i=g.end;const v=convert(g.value,depth+1);o+=['vec','overrightarrow'].includes(cmd)?v+'⃗':cmd==='hat'?v+'̂':cmd==='underline'?v+'̲':v+'̅';continue;}
    if(['left','right','displaystyle','textstyle','limits','nolimits','!',' '].includes(cmd))continue;
