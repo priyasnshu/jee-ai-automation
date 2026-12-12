@@ -13,6 +13,7 @@ process.env.ADMIN_EMAIL = 'p6-tests@example.invalid';
 
 const { isDarkChalkboard, cleanChalkboardRgba, computeEdgeOverlapScore } = await import('../src/services/image/chalkboard-clean.js');
 const { evaluateDiagramGateV2, selectDiagramCandidateV2, deriveRequiredDiagramLabels } = await import('../src/services/image/diagram.score.js');
+const { extractSvgTextLabels } = await import('../src/services/image/diagram-v2.service.js');
 
 function image(width, height, background = [255,255,255,255]) {
   const data = Buffer.alloc(width * height * 4);
@@ -150,5 +151,10 @@ test('wrong angle remains a hard failure when the correct angle is also written 
   });
   assert.equal(result.approved,false);
   assert.ok(result.hardFailures.some(x=>x.rule_id==='wrong_angle_or_value'));
+});
+\n
+test('SVG redraw label extraction reads text nodes without executing markup', () => {
+  const labels=extractSvgTextLabels('<svg xmlns="http://www.w3.org/2000/svg"><text>A &amp; B</text><text><tspan>u=0</tspan></text></svg>');
+  assert.deepEqual(labels,['A & B','u=0']);
 });
 \ntest.after(() => rmSync(tempDir,{recursive:true,force:true}));
