@@ -67,7 +67,7 @@ export function evaluateDiagramGateV2({
   const missing = requiredLabels.filter(label => !labelPresent(label, outputOcrLabels));
   for (const label of missing) {
     hardFailures.push({
-      rule_id: hasAngleOrValueConflict(label, ocrLabels) ? 'wrong_angle_or_value' : 'missing_required_label',
+      rule_id: hasAngleOrValueConflict(label, outputOcrLabels) ? 'wrong_angle_or_value' : 'missing_required_label',
       label: String(label),
       severity: 'critical'
     });
