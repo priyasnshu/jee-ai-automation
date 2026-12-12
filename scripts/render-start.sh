@@ -11,4 +11,4 @@ echo "Seeding initial user..."
 npm run seed
 
 echo "Starting API server with embedded BullMQ worker..."
-exec env EMBEDDED_WORKER=true NODE_OPTIONS="--max-old-space-size=320" node src/server.js
+exec env EMBEDDED_WORKER=true NODE_OPTIONS="--max-old-space-size=192" node src/server.js
