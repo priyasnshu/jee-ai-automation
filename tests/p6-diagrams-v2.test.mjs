@@ -142,4 +142,13 @@ test('computed diagram gate hard-fails an incorrect numeric value', () => {
   assert.equal(result.approved,false);
   assert.ok(result.hardFailures.some(x=>x.rule_id==='wrong_angle_or_value'));
 });
+\n
+test('wrong angle remains a hard failure when the correct angle is also written in the stem', () => {
+  const result=evaluateDiagramGateV2({
+    rubric:perfectRubric,requiredLabels:['∠ABC'],ocrLabels:['∠ABC'],
+    cleanedOcrLabels:['∠ABD'],stemText:'Given angle ABC, find x.',renderMode:'cleaned_crop'
+  });
+  assert.equal(result.approved,false);
+  assert.ok(result.hardFailures.some(x=>x.rule_id==='wrong_angle_or_value'));
+});
 \ntest.after(() => rmSync(tempDir,{recursive:true,force:true}));
