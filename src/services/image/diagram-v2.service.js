@@ -138,7 +138,8 @@ export async function generateDiagramV2({
     ocrLabels,
     labelLossFlags: selected.labelLossFlags ?? [],
     renderMode: selected.renderMode ?? 'svg_redraw',
-    status: selected.approved ? 'approved' : 'needs_review'
+    status: selected.approved ? 'approved' : 'needs_review',
+    renderModeLabel: ({ faithful_crop: 'Faithful crop', cleaned_crop: 'Cleaned crop', svg_redraw: 'Redrawn SVG' })[selected.renderMode ?? 'svg_redraw']
   };
   if (db && diagramId) {
     db.prepare(`UPDATE diagrams SET render_mode=?,box_2d_json=?,crop_path=?,cleaned_crop_path=?,ocr_labels_json=?,edge_overlap_score=?,label_loss_flags_json=?,approval_status=? WHERE id=?`)
