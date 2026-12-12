@@ -103,3 +103,53 @@ GitHub Actions runs the same checks on pushes to main and pull requests using No
 ## Earlier phases
 
 Phase 1 supplies authentication, sessions, CSRF protection, SQLite, Redis/BullMQ, uploads, execution tracking and the dashboard. Phase 2 supplies PDF page extraction, question reconciliation, duplicate detection and review workflows. Phase 3 wires those services through compilation and audit. Telegram delivery, Google Docs publishing and other deferred branches remain out of scope.
+
+
+## v2 pipeline architecture (P1–P9)
+
+| Phase | Scope |
+|---|---|
+| P1 | Multi-key Gemini pool, encrypted key storage, quota accounting, cooldowns, retries and circuit breaking |
+| P2 | Transactional checkpoint/resume, idempotent writes and fingerprint-scoped cache reuse |
+| P3 | Extraction v2, page census, sliding windows, multi-page stitching and targeted reconciliation |
+| P4 | Independent verification, computed signals, deterministic math recomputation and KaTeX validation |
+| P5 | Unicode-safe PDF/math rendering and deterministic conversion |
+| P6 | Typed diagram routing, review crops and independent approval gates |
+| P7 | Release controller, revision loop, report and quality certificate |
+| P8 | Mobile-first studio, AI key manager, estimator, review crops, downloads and benchmark UI |
+| P9 | Hygiene, security hardening, 30-PDF isolation regression and synthetic gold benchmark |
+
+### Multi-key configuration
+
+Configure GEMINI_API_KEYS as comma- or newline-separated values, or use GEMINI_API_KEY for a single-key fallback. GEMINI_MODEL and GEMINI_MODEL_CHAIN select models; AI_LIMITS_JSON configures per-model rpm/tpm/rpd; AI_QUOTA_RESET_TZ selects the IANA timezone for daily quota accounting. AI_ENCRYPTION_SECRET (or legacy KEY_ENCRYPTION_SECRET) encrypts dashboard-managed keys at rest. OPENAI_VISION_MODEL and GEMINI_VISION_MODEL are optional and default to empty; model names remain operator-configurable. Never commit credentials or .env files.
+
+### Checkpoint, resume and cache
+
+The P2 checkpoint layer persists completed work and uses idempotent candidate/question writes so a resumed run does not duplicate already committed records. Cache reuse is tied to stable input/configuration fingerprints and does not bypass verification or release gates.
+
+### Provenance and quality boundaries
+
+Teacher answers remain distinct from solver-derived answers (answer_source: solved). Related variants retain distinct question records and may share variant_group_id; grouping never means merging. Hinglish originals and English translations, reconstructed stems and source-page provenance remain explicit. Deterministic math checks can flag SOURCE_ERROR_SUSPECTED for human review; they do not silently rewrite the source. Weak independent agreement is capped and labeled (for example, 0.89), not promoted to high confidence. Diagram generation produces drafts; only independently reviewed diagrams meeting the configured threshold count as approved. Exported schematics are not claims that third-party simulators were executed.
+
+### Storage and scaling limits
+
+The current Render deployment co-locates web and worker processes against one SQLite database and a shared worker heartbeat. This is a single-container/single-writer deployment model. Do not horizontally scale replicas or run multiple SQLite writers. Before scaling, migrate durable state to a shared database such as PostgreSQL, externalize artifacts, and redesign worker locking/heartbeat ownership. Redis/BullMQ does not make SQLite multi-writer safe.
+
+### P9 synthetic gold scorecard
+
+The committed docs/benchmark-latest.json is explicitly labeled mode: synthetic_gold_fixture. It is deterministic, contains no copyrighted PDFs, and is a regression contract—not evidence of performance on unseen production papers.
+
+| Gate | Threshold | Synthetic result |
+|---|---:|---:|
+| Recall | >=98% | 100% |
+| Precision | >=95% | 100% |
+| Raw LaTeX leakage | 0 | 0 |
+| Diagram approval | >=90% | 100% |
+| Variant preservation | 100% | 100% |
+| Corrupt PDF isolation | 29 valid siblings | 29 succeeded |
+
+These fixture results do not establish a real-world 10/10 product score. Human review remains necessary for ambiguous or high-stakes content.
+
+## P9 security and validation notes
+
+All AI and PDF mutation endpoints require authentication and CSRF protection; mutation endpoints are rate-limited. AI key-management endpoints already apply a router-level limiter. Session cookies are HTTP-only and SameSite strict, with Secure enabled in production. User uploads, OCR, SVG and model outputs are untrusted input. SQLite remains local to the single container. Validate with Node 22 using npm test, node scripts/lint.mjs and node scripts/build.mjs.

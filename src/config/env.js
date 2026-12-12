@@ -17,7 +17,7 @@ const schema = z.object({
  AI_LIMITS_JSON: z.string().optional().default('{"default":{"rpm":5,"tpm":100000,"rpd":100}}'),
  AI_QUOTA_RESET_TZ: z.string().default('America/Los_Angeles'),
  SECONDARY_VERIFIER_PROVIDER: z.enum(['openai','gemini','none']).default('openai'),
- OPENAI_API_KEY: z.string().optional().default(''), OPENAI_VISION_MODEL: z.string().optional().default('gpt-4.1'),
+ OPENAI_API_KEY: z.string().optional().default(''), OPENAI_VISION_MODEL: z.string().optional().default(''),
  DIAGRAM_APPROVAL_THRESHOLD: z.coerce.number().min(0.5).max(1).default(0.9),
  VERIFICATION_THRESHOLD: z.coerce.number().min(0).max(1).default(0.90),
  RELEASE_THRESHOLD: z.coerce.number().min(0).max(1).default(0.90),

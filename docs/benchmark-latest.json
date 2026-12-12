@@ -1,0 +1,149 @@
+{
+  "mode": "synthetic_gold_fixture",
+  "benchmark_version": "p9-gold-v1",
+  "created_at": "2026-12-12T00:00:00.000Z",
+  "passed": true,
+  "gate_passed": true,
+  "metrics": {
+    "recall": 1,
+    "precision": 1,
+    "verified_rate": 1,
+    "s1_transcription": 1,
+    "s2_solution": 1,
+    "clean_math": 1,
+    "figure_approval": 1,
+    "layout_clean": 1,
+    "raw_latex_count": 0,
+    "diagram_approval_rate": 1,
+    "variant_preservation": 1
+  },
+  "thresholds": {
+    "recall": 0.98,
+    "precision": 0.95,
+    "verified_rate": 0.95,
+    "s1_transcription": 0.95,
+    "s2_solution": 0.95,
+    "clean_math": 1,
+    "figure_approval": 0.9,
+    "layout_clean": 0.95,
+    "raw_latex_count": 0,
+    "diagram_approval_rate": 0.9,
+    "variant_preservation": 1
+  },
+  "gates": {
+    "recall": {
+      "threshold": 0.98,
+      "pass": true
+    },
+    "precision": {
+      "threshold": 0.95,
+      "pass": true
+    },
+    "verified_rate": {
+      "threshold": 0.95,
+      "pass": true
+    },
+    "s1_transcription": {
+      "threshold": 0.95,
+      "pass": true
+    },
+    "s2_solution": {
+      "threshold": 0.95,
+      "pass": true
+    },
+    "clean_math": {
+      "threshold": 1,
+      "pass": true
+    },
+    "figure_approval": {
+      "threshold": 0.9,
+      "pass": true
+    },
+    "layout_clean": {
+      "threshold": 0.95,
+      "pass": true
+    },
+    "raw_latex_count": {
+      "threshold": 0,
+      "pass": true
+    },
+    "diagram_approval_rate": {
+      "threshold": 0.9,
+      "pass": true
+    },
+    "variant_preservation": {
+      "threshold": 1,
+      "pass": true
+    }
+  },
+  "counts": {
+    "gold_items": 52,
+    "expected": 30,
+    "predicted": 30,
+    "true_positive": 30,
+    "variants": 2,
+    "stitched_groups": 4,
+    "reconstructed_stems": 4,
+    "solved_answers": 5
+  },
+  "checks": {
+    "teacher_tick_preserved": true,
+    "variant_items_distinct": true,
+    "variant_group_id": "rough-incline-l",
+    "multi_page_stitch_pages": [
+      [
+        6,
+        9
+      ],
+      [
+        19,
+        21
+      ],
+      [
+        26,
+        27
+      ],
+      [
+        31,
+        32
+      ]
+    ],
+    "reconstructed_pages": [
+      38,
+      39,
+      45,
+      51
+    ],
+    "source_errors": {
+      "p45": {
+        "expected": -4.5,
+        "reported": -2.25,
+        "flag": true
+      },
+      "p51d": {
+        "expected": 4,
+        "reported": 2,
+        "flag": true
+      }
+    },
+    "no_teacher_answer_pages": [
+      30,
+      52,
+      53,
+      54,
+      55
+    ],
+    "hinglish_pages": [
+      29,
+      49
+    ],
+    "weak_independence": {
+      "raw_agreement": 0.97,
+      "reported_confidence": 0.89,
+      "cap": 0.89,
+      "label": "weak_independence_capped"
+    },
+    "copyrighted_pdf_included": false
+  },
+  "fixture": []
+}

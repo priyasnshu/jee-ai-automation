@@ -5,10 +5,11 @@ import { latestPdfBenchmark, pdfExecutions, processPdf, pdfExecution, updateQues
 
 const router = Router();
 const estimateLimiter = rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'rate_limited',message:'Too many PDF estimate requests.'}});
+const mutationLimiter = rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'rate_limited',message:'Too many PDF mutation requests.'}});
 router.get('/benchmark/latest', requireAuth, latestPdfBenchmark);
 router.get('/executions', requireAuth, pdfExecutions);
 router.post('/estimate', requireAuth, requireCsrf, estimateLimiter, pdfEstimate);
-router.post('/process', requireAuth, requireCsrf, processPdf);
+router.post('/process', requireAuth, mutationLimiter, requireCsrf, processPdf);
 router.get('/executions/:id', requireAuth, pdfExecution);
 router.get('/executions/:id/compiled-pdf', requireAuth, compiledPdfDownload);
 router.get('/executions/:id/release-report', requireAuth, releaseReportDownload);
@@ -17,11 +18,11 @@ router.get('/executions/:id/needs-review-pdf', requireAuth, needsReviewPdfDownlo
 router.get('/executions/:id/answer-key', requireAuth, answerKeyDownload);
 router.get('/executions/:id/questions-json', requireAuth, questionsJsonDownload);
 router.get('/executions/:id/audit', requireAuth, pdfAuditDetails);
-router.patch('/questions/:id', requireAuth, requireCsrf, updateQuestion);
-router.post('/questions/:id/approve', requireAuth, requireCsrf, approveQuestion);
-router.post('/questions/:id/reject', requireAuth, requireCsrf, rejectQuestion);
-router.post('/questions/:id/regenerate', requireAuth, requireCsrf, regenerateQuestionEndpoint);
+router.patch('/questions/:id', requireAuth, mutationLimiter, requireCsrf, updateQuestion);
+router.post('/questions/:id/approve', requireAuth, mutationLimiter, requireCsrf, approveQuestion);
+router.post('/questions/:id/reject', requireAuth, mutationLimiter, requireCsrf, rejectQuestion);
+router.post('/questions/:id/regenerate', requireAuth, mutationLimiter, requireCsrf, regenerateQuestionEndpoint);
 router.get('/diagrams/:id/reviews', requireAuth, diagramReviews);
 router.get('/diagrams/:id', requireAuth, downloadDiagram);
-router.post('/executions/:id/finalize', requireAuth, requireCsrf, finalizePdfExecution);
+router.post('/executions/:id/finalize', requireAuth, mutationLimiter, requireCsrf, finalizePdfExecution);
 export default router;

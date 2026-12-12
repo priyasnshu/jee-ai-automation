@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {processPdfBatchIsolated} from '../src/services/pdf/batch.js';
+test('30-PDF regression: one corrupt file does not abort 29 valid files',async()=>{const files=Array.from({length:30},(_,i)=>({id:'file-'+i,valid:i!==12}));const r=await processPdfBatchIsolated(files,async f=>{if(!f.valid)throw new Error('corrupt');return 'ok';});assert.equal(r.succeeded.length,29);assert.equal(r.failed.length,1);assert.equal(r.failed[0].file.id,'file-12');assert.ok(r.succeeded.every(x=>x.value==='ok'));});
