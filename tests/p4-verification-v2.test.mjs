@@ -19,4 +19,11 @@ test('S3 flags dimensional mismatches',()=>{assert.equal(checkUnitSanity({expect
 test('S4 validates and repairs LaTeX within two passes',()=>{assert.equal(validateLatexFragment('\\frac{1}{2}').valid,true);const repaired=validateLatexFragment('\\frac{1}{2');assert.equal(repaired.valid,true);assert.ok(repaired.repairs<=2);assert.equal(validateLatexFragment('\\notacommand{').valid,false);});
 test('weights redistribute without a figure',()=>{const a=verificationWeights({requiresFigure:true}),b=verificationWeights({requiresFigure:false});assert.equal(a.s6,.15);assert.equal(b.s6,undefined);assert.ok(Math.abs(Object.values(b).reduce((x,y)=>x+y,0)-1)<1e-9);});
 test('weak independence is capped unless deterministic recomputation passes',()=>{const a=verifyQuestion({primaryTranscription:'x',blindTranscription:'x',independentSolve:'2',recomputedAnswer:'3',teacherAnswer:'4',census:{complete:true}},{independenceLevel:'weak'});assert.ok(a.verificationScore<=.89);assert.equal(a.weakCapApplied,true);const b=verifyQuestion({primaryTranscription:'x',blindTranscription:'x',independentSolve:'2',recomputedAnswer:'2',teacherAnswer:'2',census:{complete:true}},{independenceLevel:'weak'});assert.equal(b.weakCapApplied,false);});
+
+test('figure-requiring questions cannot verify without an approved diagram',()=>{
+ const result=verifyQuestion({primaryTranscription:'x',blindTranscription:'x',independentSolve:'2',recomputedAnswer:'2',teacherAnswer:'2',census:{complete:true},requiresFigure:true,diagramScore:1,diagramApproved:false});
+ assert.equal(result.verificationScore,1);
+ assert.equal(result.status,'needs_review');
+ assert.ok(result.hardFailures.includes('figure_diagram_unapproved'));
+});
 test.after(()=>rmSync(temp,{recursive:true,force:true}));
