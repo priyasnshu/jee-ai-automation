@@ -14,7 +14,7 @@ export function safeEqualHex(a, b) {
 }
 
 function encryptionKey() {
-  const configured = env.AI_ENCRYPTION_SECRET;
+  const configured = env.AI_ENCRYPTION_SECRET || env.KEY_ENCRYPTION_SECRET;
   if (configured) {
     // Accept a 32-byte hex/base64 key, otherwise derive a fixed-size key.
     if (/^[a-f0-9]{64}$/i.test(configured)) return Buffer.from(configured, 'hex');
