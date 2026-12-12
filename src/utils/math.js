@@ -25,7 +25,9 @@ export function normalizeMathText(input) {
   text = text.replace(/<=/g, '≤').replace(/>=/g, '≥').replace(/!=/g, '≠').replace(/~=|=~+/g, '≈');
   text = text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 
-  const unsafeLatex = /\\[A-Za-z]+|\{[^}]*$|\^[{\s]/.test(text);
+  const supportedCommands = new Set(['alpha','beta','gamma','delta','epsilon','varepsilon','zeta','eta','theta','vartheta','iota','kappa','lambda','mu','nu','xi','omicron','pi','varpi','rho','varrho','sigma','varsigma','tau','upsilon','phi','varphi','chi','psi','omega','Gamma','Delta','Theta','Lambda','Xi','Pi','Sigma','Upsilon','Phi','Psi','Omega','cdot','ast','times','div','pm','mp','leq','le','geq','ge','neq','ne','approx','equiv','propto','infty','to','rightarrow','leftarrow','leftrightarrow','Rightarrow','Leftarrow','Leftrightarrow','mapsto','sum','prod','int','iint','oint','partial','nabla','degree','circ','angle','perp','parallel','sim','simeq','therefore','because','in','notin','subset','subseteq','supset','supseteq','cup','cap','emptyset','forall','exists','neg','land','lor','ldots','cdots','vdots','ddots','prime','primes','quad','qquad','space','frac','dfrac','tfrac','binom','sqrt','begin','end','text','textrm','mathrm','mathbf','mathit','operatorname','mathcal','mathbb','vec','overrightarrow','hat','bar','overline','underline','left','right','displaystyle','textstyle','limits','nolimits','sin','cos','tan','cot','sec','csc','log','ln','lim','max','min','exp','det','gcd']);
+  const unknownCommand = [...original.matchAll(/\\([A-Za-z]+)/g)].some(([, command]) => !supportedCommands.has(command));
+  const unsafeLatex = unknownCommand || /\{[^}]*$|\^[{\s]/.test(original);
   return { text, statement_plain: text, changed: text !== original, safe: !unsafeLatex };
 }
 
