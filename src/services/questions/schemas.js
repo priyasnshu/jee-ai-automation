@@ -86,6 +86,7 @@ export const ExtractionV2QuestionSchema = z.object({
  per_field_confidence:z.record(z.string(),z.number().min(0).max(1)).default({}),flags:z.array(z.string().max(300)).max(40).default([]),
  reconstructed_stem:z.string().max(20000).nullable().default(null),hinglish_original:z.string().max(20000).nullable().default(null),
  english_translation:z.string().max(20000).nullable().default(null),external_number:z.string().max(80).nullable().default(null),
+ supersedes_question_id:z.string().max(100).nullable().default(null),
  teacher_markings:z.array(z.object({type:z.enum(['tick','circle','correction','strike_through','other']),target:z.string().max(1000),text:z.string().max(2000).nullable().default(null)}).strict()).max(30).default([])
 }).strict().superRefine((q,ctx)=>{
  if(q.answer_source==='teacher'&&!q.teacher_answer)ctx.addIssue({code:'custom',path:['teacher_answer'],message:'Teacher source requires teacher_answer'});

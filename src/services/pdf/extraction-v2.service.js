@@ -80,13 +80,19 @@ export async function runExtractionV2({pages,fileName='source.pdf',model=env.GEM
    figure_refs:{type:'array',items:{type:'object',properties:{label:{type:['string','null']},page:{type:'integer'},box_2d:{type:'array',items:{type:'number'},minItems:4,maxItems:4},description:{type:'string'}},required:['page','box_2d','description']}},
    teacher_answer:{type:['string','null']},teacher_solution_latex:{type:['string','null']},solved_answer:{type:['string','null']},answer_source:{type:['string','null'],enum:['teacher','solved',null]},
    per_field_confidence:{type:'object',additionalProperties:{type:'number'}},flags:{type:'array',items:{type:'string'}},reconstructed_stem:{type:['string','null']},
-   hinglish_original:{type:['string','null']},english_translation:{type:['string','null']},external_number:{type:['string','null']},
+   hinglish_original:{type:['string','null']},english_translation:{type:['string','null']},external_number:{type:['string','null']},supersedes_question_id:{type:['string','null']},
    teacher_markings:{type:'array',items:{type:'object',properties:{type:{type:'string',enum:['tick','circle','correction','strike_through','other']},target:{type:'string'},text:{type:['string','null']}},required:['type','target','text']}}
   },required:['source','type','statement_latex','statement_plain','options','figure_refs','teacher_answer','teacher_solution_latex','solved_answer','answer_source','per_field_confidence','flags','reconstructed_stem','hinglish_original','english_translation','teacher_markings']}}},required:['questions']};
   for(const unit of units){const src=unit.pages.map(p=>'PAGE '+p.pageNumber+'\n'+textOf(p)).join('\n');const imgs=unit.pages.filter(p=>p.imagePath).map(p=>p.imagePath);
    const r=imgs.length===unit.pages.length?await geminiVisionStructuredJson({prompt:p+'\nFILE '+fileName+'\n'+src,imagePaths:imgs.slice(0,8),responseSchema:schema,model}):await geminiStructuredJson({prompt:p+'\nFILE '+fileName+'\n'+src,responseSchema:schema,model});
    if(!Array.isArray(r.questions))throw new Error('V2_EXTRACTION_SCHEMA_INVALID');
-   for(const item of r.questions){const parsed=ExtractionV2QuestionSchema.safeParse(item);if(!parsed.success)throw new Error('V2_EXTRACTION_SCHEMA_INVALID: '+parsed.error.issues.map(x=>x.path.join('.')).join(', '));questions.push(parsed.data);}
+   for(const item of r.questions){
+    const normalized={...item,flags:[...(item.flags??[])],per_field_confidence:{...(item.per_field_confidence??{})}};
+    if(normalized.reconstructed_stem){if(!normalized.flags.includes('reconstructed_stem'))normalized.flags.push('reconstructed_stem');normalized.per_field_confidence.statement_plain=Math.min(normalized.per_field_confidence.statement_plain??0.4,0.5);}
+    const parsed=ExtractionV2QuestionSchema.safeParse(normalized);
+    if(!parsed.success)throw new Error('V2_EXTRACTION_SCHEMA_INVALID: '+parsed.error.issues.map(x=>x.path.join('.')).join(', '));
+    questions.push(parsed.data);
+   }
   }
  }else if(env.MOCK_EXTERNAL_SERVICES){for(const page of pages){const m=textOf(page).match(/(?:Q(?:uestion)?\.?\s*)?(\d{1,3})[.)-]\s*([\s\S]{3,300})/i);if(m)questions.push({id:null,source:{pdf:fileName,pages:[page.pageNumber]},subject:'other',chapter:null,topic:null,type:'subjective',statement_latex:'',statement_plain:m[2],options:[],figure_refs:[],teacher_answer:null,teacher_solution_latex:null,solved_answer:null,answer_source:null,per_field_confidence:{},flags:['mock_extraction'],reconstructed_stem:null,hinglish_original:null,english_translation:null,external_number:m[1],teacher_markings:[]});}}
  const censuses=[],unresolved=[];
