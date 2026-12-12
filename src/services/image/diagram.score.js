@@ -63,7 +63,8 @@ export function evaluateDiagramGateV2({
   if (!Array.isArray(requiredLabels) || !Array.isArray(ocrLabels)) throw new TypeError('requiredLabels and ocrLabels must be arrays.');
   const hardFailures = [];
   const labelLossFlags = [];
-  const missing = requiredLabels.filter(label => !labelPresent(label, ocrLabels));
+  const outputOcrLabels = renderMode === 'cleaned_crop' && Array.isArray(cleanedOcrLabels) ? cleanedOcrLabels : ocrLabels;
+  const missing = requiredLabels.filter(label => !labelPresent(label, outputOcrLabels));
   for (const label of missing) {
     hardFailures.push({
       rule_id: hasAngleOrValueConflict(label, ocrLabels) ? 'wrong_angle_or_value' : 'missing_required_label',
