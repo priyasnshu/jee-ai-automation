@@ -23,17 +23,29 @@ function envKeys() {
   return String(env.GEMINI_API_KEYS || '').split(/[\n,]+/).map(value => value.trim()).filter(Boolean)
     .concat(env.GEMINI_API_KEY ? [env.GEMINI_API_KEY.trim()] : []).filter(Boolean);
 }
+const dayBucketFormatters = new Map();
 function dayBucket(date = new Date(), timeZone = env.AI_QUOTA_RESET_TZ) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+  let formatter = dayBucketFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    dayBucketFormatters.set(timeZone, formatter);
+  }
+  return formatter.format(date);
 }
 export function nextQuotaReset(now = new Date(), timeZone = env.AI_QUOTA_RESET_TZ) {
   const currentBucket = dayBucket(now, timeZone);
-  let candidate = new Date(now.getTime() + 60_000);
-  for (let i = 0; i < 27 * 60; i += 1) {
-    if (dayBucket(candidate, timeZone) !== currentBucket) return candidate;
-    candidate = new Date(candidate.getTime() + 60_000);
+  let low = 1;
+  let high = 27 * 60;
+  if (dayBucket(new Date(now.getTime() + high * 60_000), timeZone) === currentBucket) {
+    return new Date(now.getTime() + 24 * 60 * 60 * 1000);
   }
-  return new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidate = new Date(now.getTime() + mid * 60_000);
+    if (dayBucket(candidate, timeZone) === currentBucket) low = mid + 1;
+    else high = mid;
+  }
+  return new Date(now.getTime() + low * 60_000);
 }
 function limitsFor(model) {
   const configured = env.AI_LIMITS?.[model] ?? env.AI_LIMITS?.default ?? {};
@@ -169,7 +181,8 @@ export function getAiConcurrency() {
 }
 export function getAiHealth() {
   const keys = listAiKeys();
-  return { keys: keys.map(row => ({ id:row.id,label:row.label,project_label:row.project_label,last4:row.last4,status:row.status,cooldown_until:row.cooldown_until,rpd_used:row.rpd_used,next_reset:nextQuotaReset().toISOString(),last_error_class:row.last_error_class })),
+  const nextReset = nextQuotaReset().toISOString();
+  return { keys: keys.map(row => ({ id:row.id,label:row.label,project_label:row.project_label,last4:row.last4,status:row.status,cooldown_until:row.cooldown_until,rpd_used:row.rpd_used,next_reset:nextReset,last_error_class:row.last_error_class })),
     healthy_key_count: keys.filter(row=>row.status==='healthy').length, circuit: getAiCircuitStatus() };
 }
 export function getAiQuotaSnapshot(model = env.GEMINI_MODEL) {
