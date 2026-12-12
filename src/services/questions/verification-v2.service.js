@@ -33,7 +33,7 @@ export function verifyQuestion(input={},options={}){
  const independenceLevel=options.independenceLevel||input.independenceLevel||'strong',weakCapApplied=independenceLevel==='weak'&&!deterministic.equivalent;
  if(weakCapApplied)score=Math.min(score,.89);
  const threshold=options.threshold??env.VERIFICATION_THRESHOLD??.9;
- let status=sourceError?'source_error_suspected':(hardFailures.length||!deterministic.equivalent||score<threshold?'needs_review':'verified');
+ let status=hardFailures.length?'needs_review':(sourceError?'source_error_suspected':(!deterministic.equivalent||score<threshold?'needs_review':'verified'));
  const sourceErrorNote=sourceError?'Source/teacher answer: "'+input.teacherAnswer+'". Independent solve and deterministic recomputation agree on "'+input.independentSolve+'".':null;
  return {status,verificationScore:clamp(score),signals,weights,hardFailures:[...new Set(hardFailures)],independenceLevel,weakCapApplied,deterministic,teacherComparison,unit,latex,correctedAnswer:sourceError?String(input.independentSolve):null,sourceErrorNote,threshold};
 }
