@@ -42,7 +42,7 @@ function limitsFor(model) {
 function publicKey(row) {
   return { id: row.id, label: row.label, project_label: row.project_label, last4: row.last4, status: row.status,
     cooldown_until: row.cooldown_until, rpm_used: row.rpm_used, rpd_used: row.rpd_used,
-    last_error_class: row.last_error_class, last_used_at: row.last_used_at };
+    last_error_class: row.last_error_class, last_used_at: row.last_used_at, rpd_day_bucket: row.rpd_day_bucket, rpm_window_start: row.rpm_window_start };
 }
 function rows() { return getDb().prepare('SELECT * FROM ai_keys ORDER BY created_at ASC').all(); }
 function syncEnvironmentKeys() {
