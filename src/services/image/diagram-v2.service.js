@@ -3,6 +3,8 @@ import path from 'node:path';
 import { execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFileSync } from 'node:fs';
+import { sanitizeSvg } from './diagram.router.js';
+import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { isDarkChalkboard, cleanChalkboardRgba, computeEdgeOverlapScore } from './chalkboard-clean.js';
 import { selectDiagramCandidateV2 } from './diagram.score.js';
@@ -116,6 +118,7 @@ export async function generateDiagramV2({
   }
   const firstPass = selectDiagramCandidateV2({ candidates, requiredLabels, stemText, rubric, threshold });
   if (!firstPass.approved && svgMarkup && cropReady && cropPath) {
+    svgMarkup = sanitizeSvg(svgMarkup);
     const comparisonPath = cleanedCropPath ?? cropPath;
     const source = readPng(comparisonPath);
     const svgPath = path.join(outputDir, safeId + '.redraw.png');
