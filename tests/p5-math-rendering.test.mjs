@@ -49,7 +49,7 @@ const cases = [
   ['\\mathrm{NaCl}', 'NaCl'], ['\\mathbf{F}', 'F'], ['\\mathrm{H_2O}', 'H₂O'],
   ['F=ma', 'F=ma'], ['E=mc^2', 'E=mc²'],
   ['\\Delta x = v_0t + \\frac{1}{2}at^2', 'Δ x = v₀t + (1)/(2)at²'],
-  ['PV=nRT', 'PV=nRT'], ['\\frac{q_1q_2}{4\\pi\\epsilon_0r^2}', '(q₁q₂)/(4πϵ₀r²)'],
+  ['PV=nRT', 'PV=nRT'], ['\\frac{q_1q_2}{4\\pi\\epsilon_0r^2}', '(q₁q₂)/(4πε₀r²)'],
   ['H_2SO_4', 'H₂SO₄'], ['\\text{m/s}^2', 'm/s²']
 ];
 
