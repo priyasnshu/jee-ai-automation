@@ -19,6 +19,8 @@ const schema = z.object({
  SECONDARY_VERIFIER_PROVIDER: z.enum(['openai','gemini','none']).default('openai'),
  OPENAI_API_KEY: z.string().optional().default(''), OPENAI_VISION_MODEL: z.string().optional().default('gpt-4.1'),
  DIAGRAM_APPROVAL_THRESHOLD: z.coerce.number().min(0.5).max(1).default(0.9),
+ VERIFICATION_THRESHOLD: z.coerce.number().min(0).max(1).default(0.90),
+ VERIFICATION_WEIGHTS_JSON: z.string().optional().default('{"s1":0.30,"s2":0.30,"s4":0.10,"s5":0.15,"s6":0.15}'),
  MAX_DIAGRAM_RETRIES: num(3), ENABLE_PDF_COMPILATION: boolString.default('true'),
  PDF_RENDER_DPI: num(200), PDF_WORKER_CONCURRENCY: num(3),
  TELEGRAM_BOT_TOKEN: z.string().optional().default(''), TELEGRAM_CHANNEL_ID: z.string().optional().default(''),
@@ -45,6 +47,10 @@ const schema = z.object({
   ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['AI_QUOTA_RESET_TZ'], message: 'AI_QUOTA_RESET_TZ must be a valid IANA timezone.' });
  }
  try {
+  const weights=JSON.parse(value.VERIFICATION_WEIGHTS_JSON), required=['s1','s2','s4','s5','s6'];
+  if(!weights||typeof weights!=='object'||Array.isArray(weights)||required.some(k=>!Number.isFinite(Number(weights[k]))||Number(weights[k])<0)||required.reduce((s,k)=>s+Number(weights[k]),0)<=0)throw new Error('invalid weights');
+ } catch { ctx.addIssue({code:z.ZodIssueCode.custom,path:['VERIFICATION_WEIGHTS_JSON'],message:'VERIFICATION_WEIGHTS_JSON must contain non-negative s1, s2, s4, s5 and s6 weights with a positive total.'}); }
+ try {
   const limits = JSON.parse(value.AI_LIMITS_JSON);
   if (!limits || typeof limits !== 'object' || Array.isArray(limits)) throw new Error('object required');
   for (const [model, entry] of Object.entries(limits)) {
@@ -64,6 +70,7 @@ export const env = {
  ...parsed.data,
  AI_ENCRYPTION_SECRET: parsed.data.AI_ENCRYPTION_SECRET || parsed.data.KEY_ENCRYPTION_SECRET,
  GEMINI_MODEL_CHAIN: [...new Set(parsed.data.GEMINI_MODEL_CHAIN.replaceAll(String.fromCharCode(10), ',').split(',').map(v => v.trim()).filter(Boolean))],
- AI_LIMITS: JSON.parse(parsed.data.AI_LIMITS_JSON)
+ AI_LIMITS: JSON.parse(parsed.data.AI_LIMITS_JSON),
+ VERIFICATION_WEIGHTS: JSON.parse(parsed.data.VERIFICATION_WEIGHTS_JSON)
 };
 export const isProduction = env.NODE_ENV === 'production';

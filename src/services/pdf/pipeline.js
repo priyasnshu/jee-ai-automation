@@ -15,6 +15,8 @@ import { internalId } from '../../utils/ids.js';
 import { AllKeysExhaustedError, getAiQuotaSnapshot } from '../ai/key-pool.service.js';
 import { computePageBatchHash, runIdempotentUnit } from './checkpoint.service.js';
 import { runExtractionV2 } from './extraction-v2.service.js';
+import { runSecondaryVerification } from '../ai/verifier.service.js';
+import { verifyQuestion, applyVerificationResult } from '../questions/verification-v2.service.js';
 import { dedupeQuestionsV2 } from '../questions/dedupe-v2.js';
 
 const STEP_COUNT = 13;
@@ -185,7 +187,26 @@ async function processPdfQuestionsExecutionInternal({executionId}){
     return {metadata:{canonicalCount:persisted.length,pass1Count:aggregate.pass1.length,pass2Count:aggregate.pass2.length,v2Questions:batchState.reduce((n,s)=>n+(s.v2?.questions?.length??0),0),censusMismatches:batchState.reduce((n,s)=>n+(s.v2?.unresolved?.length??0),0),failedFiles:batchState.filter(state=>state.failed).length}};
   });
   await runStep(executionId,7,'questions','duplicate_detection',async()=>{const pairs=detectDuplicates(executionId);const duplicates=await persistDuplicateCandidates(executionId,pairs);return {metadata:{candidatePairs:pairs.length,duplicates:duplicates.length}};});
-  await runStep(executionId,8,'questions','question_quality_audit',async()=>{const results=await qualityAudit(executionId);return {metadata:{results}};});
+  await runStep(executionId,8,'questions','question_quality_audit_and_verification_v2',async()=>{
+    const results=await qualityAudit(executionId);
+    if(env.MOCK_EXTERNAL_SERVICES)return {metadata:{results,verificationV2:'skipped_mock_mode'}};
+    const questions=db.prepare("SELECT * FROM questions WHERE execution_id=? AND status<>'rejected' ORDER BY rowid ASC").all(executionId);
+    let verified=0,needsReview=0,sourceErrors=0,weak=0;
+    for(const question of questions){
+      const page=db.prepare('SELECT image_path FROM pdf_pages WHERE file_id=? AND page_number=?').get(question.source_file_id,question.source_page_start??question.source_page);
+      const prompt='Independently transcribe and solve this JEE question. Use only the stem and figure, never the teacher answer or teacher solution. Return JSON with blind_transcription, independent_answer, recomputed_expression, expected_unit, actual_unit, quantity_type. Use null when uncertain.\nQUESTION:\n'+(question.statement_plain??question.question_text);
+      const responseSchema={type:'object',properties:{blind_transcription:{type:'string'},independent_answer:{type:['string','null']},recomputed_expression:{type:['string','null']},expected_unit:{type:['string','null']},actual_unit:{type:['string','null']},quantity_type:{type:['string','null']}},required:['blind_transcription','independent_answer','recomputed_expression','expected_unit','actual_unit','quantity_type']};
+      let independent=null,level='weak';
+      try{const second=await runSecondaryVerification({prompt,imagePaths:page?.image_path?[page.image_path]:[],responseSchema});independent=second.result;level=second.provider==='openai'?'strong':'weak';}
+      catch(error){recordEvent(executionId,'verification_v2_independent_check_failed',{questionId:question.id,error:error.message});}
+      const result=verifyQuestion({primaryTranscription:question.statement_plain??question.question_text,blindTranscription:independent?.blind_transcription,independentSolve:independent?.independent_answer,recomputedAnswer:independent?.recomputed_expression,teacherAnswer:question.teacher_answer??question.answer??question.solved_answer,expectedUnit:independent?.expected_unit,actualUnit:independent?.actual_unit,quantityType:independent?.quantity_type,statementLatex:question.statement_latex??question.latex_text??'',optionsLatex:safeJsonParse(question.options_json,[]),teacherSolutionLatex:question.teacher_solution_latex??'',census:{complete:!String(question.flags_json??'').includes('census_mismatch')},requiresFigure:Boolean(question.needs_diagram),figureRefs:safeJsonParse(question.figure_refs_json,[]),diagramScore:question.diagram_approval_score??0},{independenceLevel:level});
+      applyVerificationResult(db,question.id,result);
+      if(result.status==='verified')verified++;else if(result.status==='source_error_suspected')sourceErrors++;else needsReview++;
+      if(level==='weak')weak++;
+      recordEvent(executionId,'question.verification_v2',{questionId:question.id,...result});
+    }
+    return {metadata:{results,verificationV2:{total:questions.length,verified,needsReview,sourceErrors,weakIndependence:weak}}};
+  });
   await runStep(executionId,9,'ai','diagram_detection_and_routing',async()=>{const results=await detectDiagrams(executionId);return {metadata:{results}};});
   await runStep(executionId,10,'image','diagram_generation_and_vision_gate',async()=>{
     const questions=db.prepare(`SELECT * FROM questions WHERE execution_id=? AND needs_diagram=1 AND status<>'rejected' ORDER BY rowid ASC`).all(executionId);

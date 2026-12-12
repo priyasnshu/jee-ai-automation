@@ -34,7 +34,9 @@
     "pino-http": "latest",
     "zod": "latest",
     "pdfjs-dist": "6.4.299",
-    "playwright": "latest"
+    "playwright": "latest",
+    "mathjs": "^15.1.0",
+    "katex": "^0.16.27"
   },
   "devDependencies": {}
 }
