@@ -101,7 +101,9 @@ export async function generateDiagram({ executionId, question, diagramType, reas
   await fs.writeFile(filePath, final.svg, { encoding: 'utf8', mode: 0o600 });
   await fs.rm(previewPath, { force: true }).catch(() => {});
   let diagramV2;
-  const figureRef = question.figure_ref ?? (() => { try { return JSON.parse(question.figure_ref_json || 'null'); } catch { return null; } })();
+  const figureRef = typeof question.figure_ref === 'string'
+    ? (() => { try { return JSON.parse(question.figure_ref); } catch { return null; } })()
+    : (question.figure_ref ?? (() => { try { return JSON.parse(question.figure_ref_json || 'null'); } catch { return null; } })());
   const sourceRecord = question.source_file_id ? db.prepare('SELECT relative_path FROM uploaded_files WHERE id=?').get(question.source_file_id) : null;
   const sourcePdfValue = question.source_pdf_path ?? sourceRecord?.relative_path;
   const sourcePdfPath = sourcePdfValue ? path.resolve(process.cwd(), sourcePdfValue) : null;
