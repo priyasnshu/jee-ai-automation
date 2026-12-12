@@ -5,11 +5,12 @@ import { routeInstruction } from '../services/ai/router.service.js';
 import { createExecution, getExecution, listExecutions, listEvents } from '../services/execution.service.js';
 import { env } from '../config/env.js';
 import { internalId } from '../utils/ids.js';
+import { estimatePdfProcessing } from '../services/pdf/estimator.service.js';
 
 function getUserFiles(userId, fileIds) {
   if (!fileIds?.length) return [];
   const placeholders = fileIds.map(() => '?').join(',');
-  return getDb().prepare(`SELECT id, original_name, mime_type, size_bytes, kind FROM uploaded_files WHERE user_id = ? AND id IN (${placeholders})`)
+  return getDb().prepare(`SELECT id, original_name, mime_type, size_bytes, kind, page_count FROM uploaded_files WHERE user_id = ? AND id IN (${placeholders})`)
     .all(userId, ...fileIds);
 }
 
@@ -41,6 +42,11 @@ export async function runAutomation(req, res) {
     createGoogleDoc: parsed.data.createGoogleDoc ?? false,
     priority: 'normal'
   });
+  if (parsed.data.branch === 'pdf_questions') {
+    const totalPages = files.reduce((sum, file) => sum + Number(file.page_count || 0), 0);
+    const estimate = totalPages > 0 ? estimatePdfProcessing({ totalPages, passes: 3, slowMode: parsed.data.slowMode }) : null;
+    getDb().prepare('UPDATE executions SET slow_mode=?,estimate_json=? WHERE id=?').run(parsed.data.slowMode ? 1 : 0, estimate ? JSON.stringify(estimate) : null, execution.id);
+  }
 
   if (files.length) {
     const placeholders = files.map(() => '?').join(',');
@@ -230,4 +236,17 @@ export function diagramReviews(req,res) {
   const reviews=getDb().prepare('SELECT id,attempt_number,reviewer_provider,reviewer_model,score,rubric_json,hard_check_failures_json,critique,decision,created_at FROM diagram_reviews WHERE diagram_id=? ORDER BY attempt_number ASC').all(req.params.id)
     .map(review=>({...review,rubric:safeJson(review.rubric_json,{}),hardFailures:safeJson(review.hard_check_failures_json,[])}));
   res.json({diagramId:row.id,questionId:row.question_id,reviews});
+}
+
+export function pdfEstimate(req, res, next) {
+  try {
+    const body=req.body||{};
+    if(!Array.isArray(body.fileIds)||body.fileIds.length>20||body.fileIds.some(id=>typeof id!=='string'||!id.trim()))
+      return res.status(400).json({error:'validation_error',message:'fileIds must be an array of at most 20 file IDs.'});
+    const files=getUserFiles(req.auth.user_id,body.fileIds);
+    if(files.length!==body.fileIds.length)return res.status(400).json({error:'invalid_files',message:'One or more files do not belong to your account.'});
+    const totalPages=body.totalPages ?? files.reduce((sum,file)=>sum+Number(file.page_count||0),0);
+    const estimate=estimatePdfProcessing({totalPages,passes:body.passes??3,slowMode:body.slowMode===true});
+    return res.json({estimate});
+  } catch(error) { return next(error); }
 }
