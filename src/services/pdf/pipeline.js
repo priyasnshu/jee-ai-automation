@@ -19,7 +19,7 @@ import { runSecondaryVerification } from '../ai/verifier.service.js';
 import { verifyQuestion, applyVerificationResult } from '../questions/verification-v2.service.js';
 import { dedupeQuestionsV2 } from '../questions/dedupe-v2.js';
 
-const STEP_COUNT = 13;
+const STEP_COUNT = 14;
 function absoluteFilePath(row) { return path.resolve(process.cwd(), row.relative_path); }
 function ensureExecutionRunning(executionId) {
   const row = getDb().prepare('SELECT status FROM executions WHERE id=?').get(executionId);
@@ -187,31 +187,7 @@ async function processPdfQuestionsExecutionInternal({executionId}){
     return {metadata:{canonicalCount:persisted.length,pass1Count:aggregate.pass1.length,pass2Count:aggregate.pass2.length,v2Questions:batchState.reduce((n,s)=>n+(s.v2?.questions?.length??0),0),censusMismatches:batchState.reduce((n,s)=>n+(s.v2?.unresolved?.length??0),0),failedFiles:batchState.filter(state=>state.failed).length}};
   });
   await runStep(executionId,7,'questions','duplicate_detection',async()=>{const pairs=detectDuplicates(executionId);const duplicates=await persistDuplicateCandidates(executionId,pairs);return {metadata:{candidatePairs:pairs.length,duplicates:duplicates.length}};});
-  await runStep(executionId,8,'questions','question_quality_audit_and_verification_v2',async()=>{
-    const results=await qualityAudit(executionId);
-    if(env.MOCK_EXTERNAL_SERVICES)return {metadata:{results,verificationV2:'skipped_mock_mode'}};
-    const questions=db.prepare("SELECT * FROM questions WHERE execution_id=? AND status<>'rejected' ORDER BY rowid ASC").all(executionId);
-    let verified=0,needsReview=0,sourceErrors=0,weak=0;
-    for(const question of questions){
-      const page=db.prepare('SELECT image_path FROM pdf_pages WHERE file_id=? AND page_number=?').get(question.source_file_id,question.source_page_start??question.source_page);
-      const prompt='Independently transcribe and solve this JEE question. Use only the stem and figure, never the teacher answer or teacher solution. Return JSON with blind_transcription, independent_answer, recomputed_expression, expected_unit, actual_unit, quantity_type. Use null when uncertain.\nQUESTION:\n'+(question.statement_plain??question.question_text);
-      const responseSchema={type:'object',properties:{blind_transcription:{type:'string'},blind_options:{type:'array',items:{type:'string'}},independent_answer:{type:['string','null']},recomputed_expression:{type:['string','null']},expected_unit:{type:['string','null']},actual_unit:{type:['string','null']},quantity_type:{type:['string','null']}},required:['blind_transcription','blind_options','independent_answer','recomputed_expression','expected_unit','actual_unit','quantity_type']};
-      let independent=null,level='weak';
-      try{const primaryVerifierModel=env.GEMINI_VISION_MODEL||env.GEMINI_MODEL;
-      const alternateGeminiModel=env.GEMINI_MODEL_CHAIN.find(name=>name!==primaryVerifierModel)||(env.GEMINI_MODEL&&env.GEMINI_MODEL!==primaryVerifierModel?env.GEMINI_MODEL:null );
-      if(!env.OPENAI_API_KEY&&!alternateGeminiModel&&env.SECONDARY_VERIFIER_PROVIDER!=='openai')throw new Error('A distinct secondary verifier model is not configured.');
-      const second=await runSecondaryVerification({prompt,imagePaths:page?.image_path?[page.image_path]:[],responseSchema,model:env.OPENAI_API_KEY?undefined:alternateGeminiModel});independent=second.result;level=second.provider==='openai'?'strong':'weak';}
-      catch(error){recordEvent(executionId,'verification_v2_independent_check_failed',{questionId:question.id,error:error.message});}
-      const primaryOptions=safeJsonParse(question.options_json,[]);
-      const result=verifyQuestion({primaryTranscription:[question.statement_plain??question.question_text,...primaryOptions].join(' '),blindTranscription:[independent?.blind_transcription,...(independent?.blind_options??[])].join(' '),independentSolve:independent?.independent_answer,recomputedAnswer:independent?.recomputed_expression,teacherAnswer:question.teacher_answer??question.answer??question.solved_answer,expectedUnit:independent?.expected_unit,actualUnit:independent?.actual_unit,quantityType:independent?.quantity_type,statementLatex:question.statement_latex??question.latex_text??'',optionsLatex:safeJsonParse(question.options_json,[]),teacherSolutionLatex:question.teacher_solution_latex??'',census:{total:1,matched:(batchState.find(state=>state.file.id===question.source_file_id)?.v2?.censuses?.find(item=>item.pageNumber===(question.source_page_start??question.source_page))?.ok?1:0)},requiresFigure:Boolean(question.needs_diagram),figureRefs:safeJsonParse(question.figure_refs_json,[]),diagramScore:question.diagram_approval_score??0},{independenceLevel:level});
-      applyVerificationResult(db,question.id,result);
-      if(result.status==='verified')verified++;else if(result.status==='source_error_suspected')sourceErrors++;else needsReview++;
-      if(level==='weak')weak++;
-      recordEvent(executionId,'question.verification_v2',{questionId:question.id,...result});
-    }
-    db.prepare('UPDATE executions SET independence_level=? WHERE id=?').run(weak?'weak':'strong',executionId);
-    return {metadata:{results,verificationV2:{total:questions.length,verified,needsReview,sourceErrors,weakIndependence:weak}}};
-  });
+  await runStep(executionId,8,'questions','question_quality_audit',async()=>{const results=await qualityAudit(executionId);return {metadata:{results}};});
   await runStep(executionId,9,'ai','diagram_detection_and_routing',async()=>{const results=await detectDiagrams(executionId);return {metadata:{results}};});
   await runStep(executionId,10,'image','diagram_generation_and_vision_gate',async()=>{
     const questions=db.prepare(`SELECT * FROM questions WHERE execution_id=? AND needs_diagram=1 AND status<>'rejected' ORDER BY rowid ASC`).all(executionId);
@@ -223,19 +199,45 @@ async function processPdfQuestionsExecutionInternal({executionId}){
     }catch(error){unavailable.push({questionId:question.id,error:error.message});db.prepare("UPDATE questions SET status='needs_review',updated_at=CURRENT_TIMESTAMP WHERE id=?").run(question.id);}}
     return {metadata:{generated,unavailable,approvalThreshold:env.DIAGRAM_APPROVAL_THRESHOLD}};
   });
+  await runStep(executionId,11,'questions','verification_v2_independent_signals',async()=>{
+    if(env.MOCK_EXTERNAL_SERVICES)return {metadata:{verificationV2:'skipped_mock_mode'}};
+    const questions=db.prepare("SELECT * FROM questions WHERE execution_id=? AND status<>'rejected' ORDER BY rowid ASC").all(executionId);
+    let verified=0,needsReview=0,sourceErrors=0,weak=0;
+    for(const question of questions){
+      const page=db.prepare('SELECT image_path FROM pdf_pages WHERE file_id=? AND page_number=?').get(question.source_file_id,question.source_page_start??question.source_page);
+      const prompt='Independently transcribe and solve this JEE question. Use only the stem and figure, never the teacher answer or teacher solution. Return JSON with blind_transcription, blind_options, independent_answer, recomputed_expression, expected_unit, actual_unit, quantity_type. Use null when uncertain.\nQUESTION:\n'+(question.statement_plain??question.question_text);
+      const responseSchema={type:'object',properties:{blind_transcription:{type:'string'},blind_options:{type:'array',items:{type:'string'}},independent_answer:{type:['string','null']},recomputed_expression:{type:['string','null']},expected_unit:{type:['string','null']},actual_unit:{type:['string','null']},quantity_type:{type:['string','null']}},required:['blind_transcription','blind_options','independent_answer','recomputed_expression','expected_unit','actual_unit','quantity_type']};
+      let independent=null,level='weak';
+      try{
+        const primaryVerifierModel=env.GEMINI_VISION_MODEL||env.GEMINI_MODEL;
+        const alternateGeminiModel=env.GEMINI_MODEL_CHAIN.find(name=>name!==primaryVerifierModel)||(env.GEMINI_MODEL&&env.GEMINI_MODEL!==primaryVerifierModel?env.GEMINI_MODEL:null);
+        if(env.SECONDARY_VERIFIER_PROVIDER!=='none'&&!env.OPENAI_API_KEY&&!alternateGeminiModel)throw new Error('A distinct secondary Gemini model is not configured.');
+        const second=await runSecondaryVerification({prompt,imagePaths:page?.image_path?[page.image_path]:[],responseSchema,model:env.OPENAI_API_KEY?undefined:alternateGeminiModel});
+        independent=second.result;level=second.provider==='openai'?'strong':'weak';
+      }catch(error){recordEvent(executionId,'verification_v2_independent_check_failed',{questionId:question.id,error:error.message});}
+      const primaryOptions=safeJsonParse(question.options_json,[]);
+      const result=verifyQuestion({primaryTranscription:[question.statement_plain??question.question_text,...primaryOptions].join(' '),blindTranscription:[independent?.blind_transcription,...(independent?.blind_options??[])].join(' '),independentSolve:independent?.independent_answer,recomputedAnswer:independent?.recomputed_expression,teacherAnswer:question.teacher_answer??question.answer??question.solved_answer,expectedUnit:independent?.expected_unit,actualUnit:independent?.actual_unit,quantityType:independent?.quantity_type,statementLatex:question.statement_latex??question.latex_text??'',optionsLatex:primaryOptions,teacherSolutionLatex:question.teacher_solution_latex??'',census:{total:1,matched:(batchState.find(state=>state.file.id===question.source_file_id)?.v2?.censuses?.find(item=>item.pageNumber===(question.source_page_start??question.source_page))?.ok?1:0)},requiresFigure:Boolean(question.needs_diagram),figureRefs:safeJsonParse(question.figure_refs_json,[]),diagramScore:question.diagram_approval_score??0},{independenceLevel:level});
+      applyVerificationResult(db,question.id,result);
+      if(result.status==='verified')verified++;else if(result.status==='source_error_suspected')sourceErrors++;else needsReview++;
+      if(level==='weak')weak++;
+      recordEvent(executionId,'question.verification_v2',{questionId:question.id,...result});
+    }
+    db.prepare('UPDATE executions SET independence_level=? WHERE id=?').run(weak?'weak':'strong',executionId);
+    return {metadata:{verificationV2:{total:questions.length,verified,needsReview,sourceErrors,weakIndependence:weak}}};
+  });
   let compiled=null;let compileError=null;
-  await runStep(executionId,11,'pdf','unified_pdf_compilation',async()=>{
+  await runStep(executionId,12,'pdf','unified_pdf_compilation',async()=>{
     if(!env.ENABLE_PDF_COMPILATION)return {metadata:{enabled:false,skipped:true}};
     try{compiled=await compileUnifiedPdf({executionId,includeAnswerKey:true});return {metadata:{compiledPdfId:compiled.id,questionCount:compiled.questionCount,diagramCount:compiled.diagramCount,renderer:compiled.renderer,sha256:compiled.sha256}};}
     catch(error){compileError=error.message;recordEvent(executionId,'pdf.compilation_failed',{error:compileError});return {metadata:{compiled:false,error:compileError}};}
   });
   let audit=null;let auditError=null;
-  await runStep(executionId,12,'pdf','five_layer_pdf_audit',async()=>{
+  await runStep(executionId,13,'pdf','five_layer_pdf_audit',async()=>{
     if(!compiled)return {metadata:{skipped:true,reason:compileError||'Compilation disabled or unavailable.'}};
     try{audit=await auditCompiledPdf({executionId,compiledPdfId:compiled.id});return {metadata:{auditId:audit.id,status:audit.status,completionGatePassed:audit.completion_gate_passed,layers:audit.layers}};}
     catch(error){auditError=error.message;recordEvent(executionId,'pdf.audit_failed',{compiledPdfId:compiled.id,error:auditError});return {metadata:{audit:false,error:auditError}};}
   });
-  await runStep(executionId,13,'pdf','strict_completion_gate',async()=>{
+  await runStep(executionId,14,'pdf','strict_completion_gate',async()=>{
     const summary=db.prepare(`SELECT COUNT(*) total,SUM(status IN ('needs_review','source_error_suspected')) needs_review,SUM(status='rejected') rejected FROM questions WHERE execution_id=?`).get(executionId);
     const fileFailures=db.prepare("SELECT COUNT(*) total FROM uploaded_files WHERE execution_id=? AND extraction_status IN ('failed','partial','ocr_required')").get(executionId).total;
     const gatePassed=Boolean(audit?.completion_gate_passed)&&summary.total>0&&summary.needs_review===0&&summary.rejected===0&&fileFailures===0;

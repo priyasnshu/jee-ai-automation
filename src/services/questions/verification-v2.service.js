@@ -30,7 +30,6 @@ export function verifyQuestion(input={},options={}){
  const weights=verificationWeights({requiresFigure:figure,weights:options.weights||env.VERIFICATION_WEIGHTS||{}});
  const keys=figure?['s1','s2','s4','s5','s6']:['s1','s2','s4','s5'];
  let score=keys.reduce((sum,key)=>sum+(signals[key]??0)*(weights[key]??0),0);
- if(unit.compatible===false)score*=0.75;
  const independenceLevel=options.independenceLevel||input.independenceLevel||'strong',weakCapApplied=independenceLevel==='weak'&&!deterministic.equivalent;
  if(weakCapApplied)score=Math.min(score,.89);
  const threshold=options.threshold??env.VERIFICATION_THRESHOLD??.9;
