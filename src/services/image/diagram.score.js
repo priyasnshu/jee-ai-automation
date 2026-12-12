@@ -59,7 +59,7 @@ export function evaluateDiagramGateV2({
     const removed = requiredLabels.filter(label =>
       labelPresent(label, ocrLabels) &&
       !labelPresent(label, cleanedOcrLabels) &&
-      !String(stemText).toLowerCase().includes(String(label).toLowerCase())
+      !normalizeDiagramLabel(stemText).includes(normalizeDiagramLabel(label))
     );
     for (const label of removed) labelLossFlags.push({ flag: 'cleaned_label_removed', label: String(label) });
   }
