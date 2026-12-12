@@ -20,7 +20,7 @@ process.env.AI_LIMITS_JSON = '{"default":{"rpm":1000,"tpm":1000000,"rpd":1000}}'
 process.env.AI_QUOTA_RESET_TZ = 'America/Los_Angeles';
 
 const { runMigrations, getDb, closeDb } = await import('../src/database/index.js');
-const { addAiKey, runWithKeyPool, AllKeysExhaustedError, nextQuotaReset } = await import('../src/services/ai/key-pool.service.js');
+const { addAiKey, runWithKeyPool, AllKeysExhaustedError, nextQuotaReset, getAiHealth } = await import('../src/services/ai/key-pool.service.js');
 const { encryptSecret, decryptSecret, redactSecrets } = await import('../src/utils/crypto.js');
 const { geminiStructuredJson, setGeminiTransportForTests } = await import('../src/services/ai/gemini.service.js');
 const { updateExecutionStatus } = await import('../src/services/execution.service.js');
@@ -108,6 +108,51 @@ test('daily quota cools a key until midnight in AI_QUOTA_RESET_TZ',async()=>{
   const reset=nextQuotaReset();
   assert.equal(row.status,'cooling');
   assert.ok(Math.abs(Date.parse(row.cooldown_until)-reset.getTime())<1500);
+});
+
+test('quota reset formatter is cached and repeated health probes have bounded RSS growth', () => {
+  resetKeys();
+  addKeys(2);
+
+  const OriginalDateTimeFormat = Intl.DateTimeFormat;
+  let formatterConstructions = 0;
+  Intl.DateTimeFormat = function (...args) {
+    formatterConstructions += 1;
+    return new OriginalDateTimeFormat(...args);
+  };
+
+  try {
+    const rssBefore = process.memoryUsage().rss;
+    const health = getAiHealth();
+    const rssAfterFirstHealth = process.memoryUsage().rss;
+
+    assert.equal(health.keys.length, 2);
+    assert.ok(
+      rssAfterFirstHealth - rssBefore < 24 * 1024 * 1024,
+      'one health probe must not allocate tens of megabytes of native RSS'
+    );
+    assert.equal(formatterConstructions, 1, 'health computes one reset and constructs one formatter for the configured timezone');
+
+    const otherTimezone = 'Pacific/Chatham';
+    nextQuotaReset(new Date(), otherTimezone);
+    assert.equal(formatterConstructions, 2, 'a new timezone creates exactly one cached formatter');
+
+    const constructionsAfterWarmup = formatterConstructions;
+    const rssBeforeRepeatedCalls = process.memoryUsage().rss;
+    for (let i = 0; i < 200; i += 1) {
+      getAiHealth();
+      nextQuotaReset(new Date(), otherTimezone);
+    }
+    const rssAfterRepeatedCalls = process.memoryUsage().rss;
+
+    assert.equal(formatterConstructions, constructionsAfterWarmup, 'repeated calls reuse both cached formatters');
+    assert.ok(
+      rssAfterRepeatedCalls - rssBeforeRepeatedCalls < 24 * 1024 * 1024,
+      'repeated health and quota-reset calls must not cause unbounded RSS growth'
+    );
+  } finally {
+    Intl.DateTimeFormat = OriginalDateTimeFormat;
+  }
 });
 
 test('503 storms use bounded full jitter, preserve keys, and advance through the model chain',async()=>{
