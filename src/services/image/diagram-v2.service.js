@@ -59,6 +59,20 @@ function requireBuffer(filePath) {
   return readFileSync(filePath);
 }
 
+
+/** Read explicit SVG text nodes when present; raster/path-only redraws still require supplied OCR labels. */
+export function extractSvgTextLabels(svgMarkup) {
+  const safe = sanitizeSvg(svgMarkup);
+  const decode = value => value
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+  return [...safe.matchAll(/<text\\b[^>]*>([\\s\\S]*?)<\\/text>/gi)]
+    .map(match => decode(match[1].replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim()))
+    .filter(Boolean);
+}
+
 function resizeNearest(source, width, height) {
   if (source.width === width && source.height === height) return source.data;
   const out = Buffer.alloc(width * height * 4);
@@ -118,6 +132,7 @@ export async function generateDiagramV2({
   const firstPass = selectDiagramCandidateV2({ candidates, requiredLabels, stemText, rubric, threshold });
   if (!firstPass.approved && svgMarkup && cropReady && cropPath) {
     svgMarkup = sanitizeSvg(svgMarkup);
+    const resolvedSvgOcrLabels = svgOcrLabels.length ? svgOcrLabels : extractSvgTextLabels(svgMarkup);
     const comparisonPath = cleanedCropPath ?? cropPath;
     const source = readPng(comparisonPath);
     const svgPath = path.join(outputDir, safeId + '.redraw.png');
@@ -125,7 +140,7 @@ export async function generateDiagramV2({
       const rendered = readPng(svgPath);
       const aligned = resizeNearest(rendered, source.width, source.height);
       edgeOverlapScore = computeEdgeOverlapScore(source.data, aligned, source.width, source.height);
-      candidates.push({ renderMode: 'svg_redraw', filePath: svgPath, width: source.width, height: source.height, ocrLabels: svgOcrLabels, edgeOverlapScore, rubric });
+      candidates.push({ renderMode: 'svg_redraw', filePath: svgPath, width: source.width, height: source.height, ocrLabels: resolvedSvgOcrLabels, edgeOverlapScore, rubric });
     }
   }
   const selected = selectDiagramCandidateV2({ candidates, requiredLabels, stemText, rubric, threshold });
