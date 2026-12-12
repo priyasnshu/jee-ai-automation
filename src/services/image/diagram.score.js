@@ -52,6 +52,9 @@ export function evaluateDiagramGateV2({
       severity: 'critical'
     });
   }
+  if (renderMode === 'cleaned_crop' && !Array.isArray(cleanedOcrLabels)) {
+    hardFailures.push({ rule_id: 'cleaned_crop_ocr_unavailable', severity: 'critical' });
+  }
   if (renderMode === 'cleaned_crop' && Array.isArray(cleanedOcrLabels)) {
     const removed = requiredLabels.filter(label =>
       labelPresent(label, ocrLabels) &&
