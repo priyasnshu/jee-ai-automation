@@ -4,7 +4,8 @@ import { env } from '../../config/env.js';
 import { getDb } from '../../database/index.js';
 import { internalId } from '../../utils/ids.js';
 import { json } from '../../utils/json.js';
-import { scoreDiagramRubric, DIAGRAM_SCORE_WEIGHTS } from './diagram.score.js';
+import { scoreDiagramRubric, DIAGRAM_SCORE_WEIGHTS, evaluateDiagramGateV2 } from './diagram.score.js';
+import { generateDiagramV2 } from './diagram-v2.service.js';
 import { logger } from '../logger.js';
 import { runSecondaryVerification, secondaryVerifierStatus } from '../ai/verifier.service.js';
 import { routeDiagramEngine, buildDeterministicScientificDiagram, sanitizeSvg } from './diagram.router.js';
@@ -102,14 +103,48 @@ export async function generateDiagram({ executionId, question, diagramType, reas
   }
   await fs.writeFile(filePath, final.svg, { encoding: 'utf8', mode: 0o600 });
   await fs.rm(previewPath, { force: true }).catch(() => {});
-  const approvalStatus = final.score.approved ? 'approved' : 'needs_review';
-  db.prepare(`UPDATE diagrams SET file_path=?,svg_path=?,engine=?,spec_json=?,tool_export_json=?,approval_score=?,approval_status=?,attempt_count=?,provider=?,model=?,prompt=? WHERE id=?`)
+  let diagramV2;
+  const figureRef = question.figure_ref ?? (() => { try { return JSON.parse(question.figure_ref_json || 'null'); } catch { return null; } })();
+  if (figureRef?.box_2d && question.source_pdf_path) {
+    diagramV2 = await generateDiagramV2({
+      sourcePdfPath: question.source_pdf_path,
+      pageNumber: Number(question.source_page || 1),
+      figureRef,
+      requiredLabels,
+      ocrLabels: question.ocr_labels ?? [],
+      cleanedOcrLabels: question.cleaned_ocr_labels,
+      stemText: question.question_text,
+      rubric: final.rubric,
+      svgMarkup: final.svg,
+      outputDir: dir,
+      threshold: APPROVAL_THRESHOLD(),
+      diagramId: id,
+      db
+    });
+  } else {
+    // No source crop or measured SVG/crop comparison is available: fail closed.
+    diagramV2 = evaluateDiagramGateV2({
+      rubric: final.rubric,
+      requiredLabels,
+      ocrLabels: question.ocr_labels ?? [],
+      stemText: question.question_text,
+      renderMode: 'svg_redraw',
+      edgeOverlapScore: question.diagram_edge_overlap_score ?? null,
+      threshold: APPROVAL_THRESHOLD()
+    });
+  }
+  const approvalStatus = final.score.approved && diagramV2.approved ? 'approved' : 'needs_review';
+  const renderMode = diagramV2.renderMode ?? 'svg_redraw';
+  db.prepare(`UPDATE diagrams SET file_path=?,svg_path=?,engine=?,spec_json=?,tool_export_json=?,approval_score=?,approval_status=?,attempt_count=?,provider=?,model=?,prompt=?,render_mode=?,box_2d_json=?,crop_path=?,cleaned_crop_path=?,ocr_labels_json=?,edge_overlap_score=?,label_loss_flags_json=? WHERE id=?`)
     .run(filePath, filePath, engine, json(final.spec), json(final.toolExport), final.score.weighted, approvalStatus, final.attempt,
-      final.reviewer.provider, final.reviewer.model, String(reason ?? ''), id);
+      final.reviewer.provider, final.reviewer.model, String(reason ?? ''), renderMode,
+      figureRef?.box_2d ? json(figureRef.box_2d) : null, diagramV2.cropPath ?? null, diagramV2.cleanedCropPath ?? null,
+      json(question.ocr_labels ?? []), diagramV2.edgeOverlapScore ?? null, json(diagramV2.labelLossFlags ?? []), id);
   db.prepare(`UPDATE questions SET diagram_engine=?,diagram_spec_json=?,diagram_approval_score=?,status=CASE WHEN ?='approved' THEN status ELSE 'needs_review' END,updated_at=CURRENT_TIMESTAMP WHERE id=?`)
     .run(engine, json(final.spec), final.score.weighted, approvalStatus, question.id);
-  logger.info({ executionId, questionId: question.id, diagramId: id, engine, attemptCount: final.attempt, approvalStatus, score: final.score.weighted }, 'Scientific diagram review completed');
-  return { id, filePath, engine, provider: final.reviewer.provider, model: final.reviewer.model, score: final.score.weighted, approvalStatus, attemptCount: final.attempt, spec: final.spec, toolExport: final.toolExport, critique: final.critique };
+  const renderModeLabel = ({ faithful_crop: 'Faithful crop', cleaned_crop: 'Cleaned crop', svg_redraw: 'Redrawn SVG' })[renderMode];
+  logger.info({ executionId, questionId: question.id, diagramId: id, engine, attemptCount: final.attempt, approvalStatus, renderMode, score: final.score.weighted }, 'Scientific diagram review completed');
+  return { id, filePath, engine, provider: final.reviewer.provider, model: final.reviewer.model, score: final.score.weighted, approvalStatus, attemptCount: final.attempt, spec: final.spec, toolExport: final.toolExport, critique: final.critique, renderMode, renderModeLabel, cropPath: diagramV2.cropPath ?? null, cleanedCropPath: diagramV2.cleanedCropPath ?? null, edgeOverlapScore: diagramV2.edgeOverlapScore ?? null, labelLossFlags: diagramV2.labelLossFlags ?? [], hardFailures: diagramV2.hardFailures ?? [] };
 }
 
 export function diagramProviderStatus() {
