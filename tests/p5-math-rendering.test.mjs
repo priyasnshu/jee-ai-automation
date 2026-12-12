@@ -86,7 +86,90 @@ test('buildPrintableHtml emits KaTeX markup and references only local KaTeX asse
       id: 'q1',
       question_text: 'Solve $x^2+1=0$ and \\(\\alpha\\leq\\beta\\).',
       latex_text: '\\frac{1}{2}',
+      options: ['$\\sqrt{x}
+      status: 'source_error_suspected',
+      source_error_note: 'Independent result: $x=2$.'
+    }],
+    includeAnswerKey: true
+  });
+  assert.match(html, /class="katex/);
+  assert.match(html, /katex-display/);
+  assert.match(html, /node_modules\/katex\/dist\/katex\.min\.css/);
+  assert.match(html, /file:\/\//);
+  assert.doesNotMatch(html, /https:\/\//);
+  assert.match(html, /source-error-note/);
+});
+
+test('raw-LaTeX PDF audit detects every prohibited command and delimiter case', () => {
+  for (const value of ['Equation \\frac{1}{2}', 'Area \\sqrt{x}', '\\begin{matrix}a\\end{matrix}', '\\left(x\\right)', 'formula $$ x $$', 'unmatched $']) {
+    assert.equal(detectRawLatexInPdfText(value), true, 'must reject: ' + value);
+  }
+  assert.equal(detectRawLatexInPdfText('Clean text: x = 2, area is 12 cm.'), false);
+  assert.equal(detectRawLatexInPdfText('Balanced currency $5 and $10.'), false);
+});
+).text, 'Energy is E=mc²');
+  assert.equal(normalizeMathText('Energy is $E=mc^2
+});
+
+test('buildPrintableHtml emits KaTeX markup and references only local KaTeX assets', () => {
+  const html = buildPrintableHtml({
+    title: 'Math paper',
+    items: [{
+      id: 'q1',
+      question_text: 'Solve $x^2+1=0$ and \\(\\alpha\\leq\\beta\\).',
+      latex_text: '\\frac{1}{2}',
       options: ['\\sqrt{x}'],
+      status: 'source_error_suspected',
+      source_error_note: 'Independent result: $x=2$.'
+    }],
+    includeAnswerKey: true
+  });
+  assert.match(html, /class="katex/);
+  assert.match(html, /node_modules\/katex\/dist\/katex\.min\.css/);
+  assert.match(html, /file:\/\//);
+  assert.doesNotMatch(html, /https:\/\//);
+  assert.match(html, /source-error-note/);
+});
+
+test('raw-LaTeX PDF audit detects every prohibited command and delimiter case', () => {
+  for (const value of ['Equation \\frac{1}{2}', 'Area \\sqrt{x}', '\\begin{matrix}a\\end{matrix}', '\\left(x\\right)', 'formula $$ x $$', 'unmatched $']) {
+    assert.equal(detectRawLatexInPdfText(value), true, 'must reject: ' + value);
+  }
+  assert.equal(detectRawLatexInPdfText('Clean text: x = 2, area is 12 cm.'), false);
+  assert.equal(detectRawLatexInPdfText('Balanced currency $5 and $10.'), false);
+});
+).statement_plain, 'Energy is E=mc²');
+});
+
+test('buildPrintableHtml emits KaTeX markup and references only local KaTeX assets', () => {
+  const html = buildPrintableHtml({
+    title: 'Math paper',
+    items: [{
+      id: 'q1',
+      question_text: 'Solve $x^2+1=0$ and \\(\\alpha\\leq\\beta\\).',
+      latex_text: '\\frac{1}{2}',
+      options: ['\\sqrt{x}'],
+      status: 'source_error_suspected',
+      source_error_note: 'Independent result: $x=2$.'
+    }],
+    includeAnswerKey: true
+  });
+  assert.match(html, /class="katex/);
+  assert.match(html, /node_modules\/katex\/dist\/katex\.min\.css/);
+  assert.match(html, /file:\/\//);
+  assert.doesNotMatch(html, /https:\/\//);
+  assert.match(html, /source-error-note/);
+});
+
+test('raw-LaTeX PDF audit detects every prohibited command and delimiter case', () => {
+  for (const value of ['Equation \\frac{1}{2}', 'Area \\sqrt{x}', '\\begin{matrix}a\\end{matrix}', '\\left(x\\right)', 'formula $$ x $$', 'unmatched $']) {
+    assert.equal(detectRawLatexInPdfText(value), true, 'must reject: ' + value);
+  }
+  assert.equal(detectRawLatexInPdfText('Clean text: x = 2, area is 12 cm.'), false);
+  assert.equal(detectRawLatexInPdfText('Balanced currency $5 and $10.'), false);
+});
+],
+      subquestions: [{ label: 'Display math', question_text: '$\\frac{1}{2}$ and \\[\\sqrt{x}\\]' }],
       status: 'source_error_suspected',
       source_error_note: 'Independent result: $x=2$.'
     }],
