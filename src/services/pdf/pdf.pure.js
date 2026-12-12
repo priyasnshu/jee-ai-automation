@@ -94,6 +94,11 @@ export function renderMathText(value) {
   }
   return html + escapeHtml(source.slice(cursor));
 }
+function renderLatexField(value) {
+  const source = String(value ?? '');
+  const wrapped = /^\s*(?:\$\$[\s\S]*\$\$|\$[^$\n]+\$|\\\[[\s\S]*\\\]|\\\([\s\S]*\\\))\s*$/.test(source);
+  return wrapped ? renderMathText(source) : renderLatexExpression(source, true);
+}
 export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', items = [], svgByDiagramId = {}, includeAnswerKey = true } = {}) {
   if (!Array.isArray(items)) throw new TypeError('items must be an array.');
   const katexCss = 'file://' + path.resolve(process.cwd(), 'node_modules/katex/dist/katex.min.css');
@@ -104,7 +109,7 @@ export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', it
     const subquestions = Array.isArray(item.subquestions) ? item.subquestions : (() => { try { return JSON.parse(item.subquestions_json || '[]'); } catch { return []; } })();
     const subquestionHtml = subquestions.map(sub => '<li><strong>' + escapeHtml(sub.label ?? '') + '</strong> ' + renderMathText(sub.question_text ?? '') + '</li>').join('');
     const optionHtml = options.map(option => '<li>' + renderMathText(typeof option === 'object' ? option.text ?? option.label ?? '' : option) + '</li>').join('');
-    const latexHtml = item.latex_text ? '<div class="latex-display">' + renderLatexExpression(item.latex_text, true) + '</div>' : '';
+    const latexHtml = item.latex_text ? '<div class="latex-display">' + renderLatexField(item.latex_text) + '</div>' : '';
     const noteHtml = item.status === 'source_error_suspected' && item.source_error_note
       ? '<aside class="source-error-note"><strong>Source answer discrepancy:</strong> ' + renderMathText(item.source_error_note) + '</aside>' : '';
     const questionText = item.question_text ?? item.questionText ?? item.text ?? '';
