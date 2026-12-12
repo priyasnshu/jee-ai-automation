@@ -23,7 +23,7 @@ function normalizeBox(box) {
 function parsePageSize(output, pageNumber) {
   const escaped = String(pageNumber).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = output.match(new RegExp('Page\\s+' + escaped + '\\s+size:\\s+([0-9.]+)\s+x\\s+([0-9.]+)\s+pts', 'i')) ||
-    output.match(/Page size:\s+([0-9.]+)\s+x\\s+([0-9.]+)\s+pts/i);
+    output.match(/Page size:\s+([0-9.]+)\s+x\s+([0-9.]+)\s+pts/i);
   if (!match) throw new Error('Could not read PDF page dimensions from pdfinfo output.');
   return { width: Number(match[1]), height: Number(match[2]) };
 }
