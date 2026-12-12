@@ -211,8 +211,9 @@ async function processPdfQuestionsExecutionInternal({executionId}){
       try{
         const primaryVerifierModel=env.GEMINI_VISION_MODEL||env.GEMINI_MODEL;
         const alternateGeminiModel=env.GEMINI_MODEL_CHAIN.find(name=>name!==primaryVerifierModel)||(env.GEMINI_MODEL&&env.GEMINI_MODEL!==primaryVerifierModel?env.GEMINI_MODEL:null);
-        if(env.SECONDARY_VERIFIER_PROVIDER!=='none'&&!env.OPENAI_API_KEY&&!alternateGeminiModel)throw new Error('A distinct secondary Gemini model is not configured.');
-        const second=await runSecondaryVerification({prompt,imagePaths:page?.image_path?[page.image_path]:[],responseSchema,model:env.OPENAI_API_KEY?undefined:alternateGeminiModel});
+        const useOpenAI=env.SECONDARY_VERIFIER_PROVIDER==='openai'&&Boolean(env.OPENAI_API_KEY);
+        if(env.SECONDARY_VERIFIER_PROVIDER!=='none'&&!useOpenAI&&!alternateGeminiModel)throw new Error('A distinct secondary Gemini model is not configured.');
+        const second=await runSecondaryVerification({prompt,imagePaths:page?.image_path?[page.image_path]:[],responseSchema,model:useOpenAI?undefined:alternateGeminiModel});
         independent=second.result;level=second.provider==='openai'?'strong':'weak';
       }catch(error){recordEvent(executionId,'verification_v2_independent_check_failed',{questionId:question.id,error:error.message});}
       const primaryOptions=safeJsonParse(question.options_json,[]);
