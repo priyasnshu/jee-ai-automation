@@ -28,7 +28,7 @@ export function createApp() {
   app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(requestId);
-  app.use(pinoHttp({ logger }));
+  app.use(pinoHttp({ logger, autoLogging: { ignore: req => req.url === '/health' } }));
   app.use(cookieParser());
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: false, limit: '2mb' }));
