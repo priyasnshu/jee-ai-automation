@@ -1,4 +1,10 @@
-import katex from 'katex';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+let katex;
+function getKatex() {
+  if (!katex) katex = require('katex');
+  return katex;
+}
 import path from 'node:path';
 import { latexToUnicode } from '../../utils/latex-to-unicode.js';
 const XML_ESCAPE = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' };
@@ -79,7 +85,7 @@ export function buildPureNodePdf({ title = 'Question Paper', subtitle = '', item
   return pdfDocument(pages, draftWatermark);
 }
 function renderLatexExpression(expression, displayMode = false) {
-  return katex.renderToString(String(expression ?? ''), { throwOnError: true, displayMode });
+  return getKatex().renderToString(String(expression ?? ''), { throwOnError: true, displayMode });
 }
 export function renderMathText(value) {
   const source = String(value ?? '');
