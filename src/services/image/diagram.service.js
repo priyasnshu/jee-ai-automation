@@ -43,7 +43,7 @@ function parseRubric(result) {
 function critiqueFrom(result) {
   const evidence = result?.quoted_evidence;
   const text = evidence == null ? '' : 'Quoted evidence: ' + JSON.stringify(evidence).slice(0, 3000);
-  return [String(result?.critique ?? result?.summary ?? ''), text].filter(Boolean).join('\\n').slice(0, 8000);
+  return [String(result?.critique ?? result?.summary ?? ''), text].filter(Boolean).join(' | ').slice(0, 8000);
 }
 function parseLabelArray(value) {
   if (Array.isArray(value)) return value;
