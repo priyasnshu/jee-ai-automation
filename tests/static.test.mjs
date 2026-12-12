@@ -184,7 +184,68 @@ test('Render starts the API and embedded automation worker in one memory-capped 
 
   assert.ok(start.includes('npm run migrate'));
   assert.ok(start.includes('npm run seed'));
-  assert.ok(start.includes('exec env EMBEDDED_WORKER=true NODE_OPTIONS="--max-old-space-size=320" node src/server.js'));
+  assert.ok(start.includes('exec env EMBEDDED_WORKER=true NODE_OPTIONS="--max-old-space-size=192" node src/server.js'));
   assert.ok(!start.includes('node src/worker.js &'), 'Render must not spawn a standalone worker process');
   assert.ok(!start.includes('node src/server.js &'), 'Render must exec one foreground server process');
+});
+
+
+test('Render memory safeguards keep health logging light and expose process memory', () => {
+  const logger = fs.readFileSync('src/services/logger.js', 'utf8');
+  const app = fs.readFileSync('src/app.js', 'utf8');
+  const health = fs.readFileSync('src/controllers/health.controller.js', 'utf8');
+  const server = fs.readFileSync('src/server.js', 'utf8');
+
+  for (const type of ['IncomingMessage', 'ServerResponse', 'Socket', 'Stream']) {
+    assert.ok(logger.includes(type), 'logger skips ' + type);
+  }
+  assert.match(logger, /Buffer\.isBuffer\(value\)/);
+  assert.match(logger, /key === 'req' \|\| key === 'res' \? item : sanitize\(item\)/);
+  assert.match(logger, /res\(res\)\s*\{\s*return \{ statusCode: res\?\.statusCode \};/);
+  assert.match(app, /pinoHttp\(\{ logger, autoLogging: \{ ignore: req => req\.url === '\/health' \} \}\)/);
+  assert.match(health, /rssMb:/);
+  assert.match(health, /heapUsedMb:/);
+  assert.match(server, /memory:\s*\{/);
+  assert.match(server, /rssMb:/);
+  assert.match(server, /heapUsedMb:/);
+});
+
+test('heavy math and KaTeX dependencies are initialized lazily', () => {
+  const math = fs.readFileSync('src/utils/math-eval.js', 'utf8');
+  const benchmark = fs.readFileSync('src/services/pdf/benchmark.service.js', 'utf8');
+  const purePdf = fs.readFileSync('src/services/pdf/pdf.pure.js', 'utf8');
+  const katexCheck = fs.readFileSync('src/utils/katex-check.js', 'utf8');
+
+  assert.doesNotMatch(math, /^import .*mathjs/m);
+  assert.match(math, /function getMath\(\)/);
+  assert.match(math, /require\('mathjs'\)/);
+  assert.doesNotMatch(benchmark, /^import .*mathjs/m);
+  assert.match(benchmark, /function evaluate\(\.\.\.args\)/);
+  assert.match(benchmark, /require\('mathjs'\)\.evaluate/);
+  for (const [name, source] of [['pure PDF', purePdf], ['KaTeX checker', katexCheck]]) {
+    assert.doesNotMatch(source, /^import .*katex/m, name + ' must not eagerly import KaTeX');
+    assert.match(source, /function getKatex\(\)/, name + ' has a lazy loader');
+    assert.match(source, /require\('katex'\)/, name + ' loads KaTeX on demand');
+  }
+});
+
+test('embedded workers lazy-load job handlers and run at concurrency one', () => {
+  const worker = fs.readFileSync('src/workers/automation.worker.js', 'utf8');
+  assert.doesNotMatch(worker, /^import .*\/(?:router\.service|pipeline|processing)\.js/m);
+  assert.match(worker, /await import\('\.\.\/services\/ai\/router\.service\.js'\)/);
+  assert.match(worker, /await import\('\.\.\/services\/pdf\/pipeline\.js'\)/);
+  assert.match(worker, /await import\('\.\.\/services\/questions\/processing\.js'\)/);
+  assert.match(worker, /const automationConcurrency = embeddedWorker \? 1 : 2/);
+  assert.match(worker, /const pdfConcurrency = embeddedWorker \? 1 : getAiConcurrency\(\)/);
+});
+
+test('BullMQ queues are instantiated on demand and only active queues are closed', () => {
+  const queues = fs.readFileSync('src/queues/queues.js', 'utf8');
+  assert.doesNotMatch(queues, /^import .*bullmq/m);
+  assert.match(queues, /const instances = new Map\(\)/);
+  assert.match(queues, /const \{ Queue \} = require\('bullmq'\)/);
+  assert.match(queues, /new Proxy\(/);
+  assert.match(queues, /instances\.set\(key, new Queue/);
+  assert.match(queues, /const activeQueues = \[\.\.\.instances\.values\(\)\]/);
+  assert.match(queues, /activeQueues\.map\(queue => queue\.close\(\)\)/);
 });
