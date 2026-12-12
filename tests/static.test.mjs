@@ -166,24 +166,25 @@ test('Phase 8 responsive rules cover Home, Create, Runs, Run detail, and Setting
 });
 
 
+
 test('Render starts the API and embedded automation worker in one memory-capped Node process', () => {
   const server = fs.readFileSync('src/server.js', 'utf8');
   const start = fs.readFileSync('scripts/render-start.sh', 'utf8');
 
-  assert.match(server, /process\\.env\\.EMBEDDED_WORKER\\s*===\\s*['"]true['"]/);
-  assert.match(server, /runMigrations\\(\\)/);
-  assert.match(server, /await import\\(['"]\\.\\/workers\\/automation\\.worker\\.js['"]\\)/);
-  assert.match(server, /await import\\(['"]\\.\\/queues\\/queues\\.js['"]\\)/);
+  assert.ok(server.includes("process.env.EMBEDDED_WORKER === 'true'"));
+  assert.ok(server.includes('runMigrations()'));
+  assert.ok(server.includes("await import('./workers/automation.worker.js')"));
+  assert.ok(server.includes("await import('./queues/queues.js')"));
   assert.ok(
     server.indexOf("await import('./workers/automation.worker.js')") < server.indexOf('server.listen('),
     'embedded worker must initialize before the HTTP server starts listening'
   );
-  assert.match(server, /await closeAutomationWorker\\(\\)/);
-  assert.match(server, /await closeQueues\\(\\)/);
+  assert.ok(server.includes('await closeAutomationWorker()'));
+  assert.ok(server.includes('await closeQueues()'));
 
-  assert.match(start, /npm run migrate/);
-  assert.match(start, /npm run seed/);
-  assert.match(start, /exec env EMBEDDED_WORKER=true NODE_OPTIONS="--max-old-space-size=320" node src\\/server\\.js/);
-  assert.doesNotMatch(start, /node src\\/worker\\.js\\s*&/);
-  assert.doesNotMatch(start, /node src\\/server\\.js\\s*&/);
+  assert.ok(start.includes('npm run migrate'));
+  assert.ok(start.includes('npm run seed'));
+  assert.ok(start.includes('exec env EMBEDDED_WORKER=true NODE_OPTIONS="--max-old-space-size=320" node src/server.js'));
+  assert.ok(!start.includes('node src/worker.js &'), 'Render must not spawn a standalone worker process');
+  assert.ok(!start.includes('node src/server.js &'), 'Render must exec one foreground server process');
 });
