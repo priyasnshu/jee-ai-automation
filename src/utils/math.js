@@ -26,12 +26,13 @@ export function normalizeMathText(input) {
   text = text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 
   const unsafeLatex = /\\[A-Za-z]+|\{[^}]*$|\^[{\s]/.test(text);
-  return { text, changed: text !== original, safe: !unsafeLatex };
+  return { text, statement_plain: text, changed: text !== original, safe: !unsafeLatex };
 }
 
 export function normalizeQuestionText(input) {
   const normalized = normalizeMathText(input);
-  return { ...normalized, text: normalized.text.replace(/\s+/g, ' ').trim() };
+  const text = normalized.text.replace(/\s+/g, ' ').trim();
+  return { ...normalized, text, statement_plain: text };
 }
 
 export function normalizeForHash(input) {
