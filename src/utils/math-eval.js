@@ -1,7 +1,7 @@
 import { all, create } from 'mathjs';
 const math = create(all, { number: 'number', predictable: true });
 function normalizeExpression(value) {
- let source=String(value??'').trim().replace(/\\s+(?:J|W|N|Hz|C|V|Ohm|Ω|Pa|A|kg|m|s|mol|K)$/,'');
+ let source=String(value??'').trim().replace(/\s+(?:J|W|N|Hz|C|V|Ohm|Ω|Pa|A|kg|m|s|mol|K)$/,'');
  if(!source)throw new TypeError('Expression must be non-empty.');
  source=source.replace(/^\$+|\$+$/g,'').replace(/\\,/g,'').replace(/\\cdot|\\times/g,'*').replace(/\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g,'($1)/($2)').replace(/\\sqrt\s*\{([^{}]+)\}/g,'sqrt($1)').replace(/\^\{([^{}]+)\}/g,'^($1)').replace(/\{([^{}]+)\}/g,'($1)').replace(/\\left|\\right/g,'').replace(/[−–]/g,'-').replace(/×/g,'*').replace(/\\mathrm\s*\{([^{}]+)\}/g,'$1');
  if(!/^[\w\s.+\-*/^(),%]*$/.test(source))throw new SyntaxError('Unsupported expression syntax.');
