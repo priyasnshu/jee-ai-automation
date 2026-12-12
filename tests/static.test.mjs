@@ -86,6 +86,7 @@ test('Run detail loading uses skeletons and execution failures replace stale dat
 
 test('Phase 8 typography floors cover Runs, Review, Run detail, and Settings', () => {
   const css = fs.readFileSync('src/public/css/app.css', 'utf8');
+  const phase8 = css.slice(css.indexOf('/* Phase 8'));
   for (const selector of [
     '.run-filter', '.runs-table th', '.runs-table td', '.run-card-meta',
     '.run-card-updated', '.subject-tag', '.pipeline-step-copy strong',
@@ -94,12 +95,12 @@ test('Phase 8 typography floors cover Runs, Review, Run detail, and Settings', (
     '.question-technical-details summary', '.run-technical-body p',
     '.question-technical-details > p', '.question-technical-details ul'
   ]) assert.ok(css.includes(selector), 'typography rule exists: ' + selector);
-  assert.match(css, /\.run-filter\s*\{[^}]*font-size:\s*13px/);
-  assert.match(css, /\.runs-table th\s*\{[^}]*font-size:\s*13px/);
-  assert.match(css, /\.runs-table td\s*\{[^}]*font-size:\s*15px/);
-  assert.match(css, /\.run-card-meta\s*,?\s*\.run-card-updated\s*,?\s*\.subject-tag\s*\{[^}]*font-size:\s*13px/s);
-  assert.match(css, /\.run-technical-body pre\s*\{[^}]*font-size:\s*13px/);
-  assert.match(css, /\.settings-service-copy span\s*\{[^}]*font-size:\s*15px/);
+  assert.match(phase8, /\.run-filter\s*\{[^}]*font-size:\s*13px/);
+  assert.match(phase8, /\.runs-table th\s*\{[^}]*font-size:\s*13px/);
+  assert.match(phase8, /\.runs-table td\s*\{[^}]*font-size:\s*15px/);
+  assert.match(phase8, /\.run-card-meta\s*,?\s*\.run-card-updated\s*,?\s*\.subject-tag\s*\{[^}]*font-size:\s*13px/s);
+  assert.match(phase8, /\.run-technical-body pre\s*\{[^}]*font-size:\s*13px/);
+  assert.match(phase8, /\.settings-service-copy span\s*\{[^}]*font-size:\s*15px/);
 });
 
 test('Phase 8 mobile inputs are 16px and sticky bar respects the desktop-only sidebar offset', () => {
