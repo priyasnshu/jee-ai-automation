@@ -215,7 +215,11 @@ export async function compiledPdfDownload(req,res) {
   try { await (await import('node:fs/promises')).access(row.file_path); }
   catch { return res.status(404).json({error:'missing_file',message:'Compiled PDF file is unavailable.'}); }
   const release=ownedReleaseReport(req.params.id,req.auth.user_id);
-  if(release?.draft_watermark)res.setHeader('X-Draft-Watermark','true');
+  if(release?.draft_watermark){
+    const manifest=safeJson(row.manifest_json,{});
+    if(manifest.draftWatermark!==true)return res.status(409).json({error:'draft_watermark_missing',message:'The unverified draft is withheld because a watermarked PDF is unavailable.'});
+    res.setHeader('X-Draft-Watermark','true');
+  }
   res.setHeader('Content-Type','application/pdf');
   res.setHeader('Content-Disposition',`inline; filename="execution-${req.params.id}.pdf"`);
   return res.sendFile(row.file_path);
