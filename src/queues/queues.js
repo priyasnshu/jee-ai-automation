@@ -1,5 +1,8 @@
-import { Queue } from 'bullmq';
+import { createRequire } from 'node:module';
 import { redis } from './redis.js';
+
+const require = createRequire(import.meta.url);
+const instances = new Map();
 
 export const QUEUE_NAMES = Object.freeze({
   automation: 'automation-router',
@@ -28,10 +31,34 @@ export function queueOptions() {
   };
 }
 
-export const queues = Object.fromEntries(
-  Object.entries(QUEUE_NAMES).map(([key, name]) => [key, new Queue(name, queueOptions())])
-);
+function getQueue(key) {
+  if (!Object.hasOwn(QUEUE_NAMES, key)) return undefined;
+  if (!instances.has(key)) {
+    const { Queue } = require('bullmq');
+    instances.set(key, new Queue(QUEUE_NAMES[key], queueOptions()));
+  }
+  return instances.get(key);
+}
+
+// Preserve the existing queues.<name> API while constructing a Queue only
+// when a consumer first accesses that queue.
+export const queues = new Proxy(Object.create(null), {
+  get(_target, property) {
+    if (property === 'then') return undefined;
+    if (typeof property !== 'string') return undefined;
+    return getQueue(property);
+  },
+  ownKeys() {
+    return Object.keys(QUEUE_NAMES);
+  },
+  getOwnPropertyDescriptor(_target, property) {
+    if (typeof property !== 'string' || !Object.hasOwn(QUEUE_NAMES, property)) return undefined;
+    return { enumerable: true, configurable: true, get: () => getQueue(property) };
+  }
+});
 
 export async function closeQueues() {
-  await Promise.all(Object.values(queues).map(q => q.close()));
+  const activeQueues = [...instances.values()];
+  instances.clear();
+  await Promise.all(activeQueues.map(queue => queue.close()));
 }
