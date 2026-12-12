@@ -27,6 +27,7 @@ export function verifyQuestion(input={},options={}){
  const latex=validateLatexFields({statement_latex:input.statementLatex,options:input.optionsLatex||[],teacher_solution_latex:input.teacherSolutionLatex});if(!latex.valid)hardFailures.push('invalid_latex');
  const census=input.census||{},s5=clamp(census.total?(census.matched??0)/census.total:(census.complete===true?1:.5));
  const figure=Boolean(input.requiresFigure||(input.figureRefs||[]).length),s6=figure?clamp(input.diagramScore??0):null;
+ if(figure&&input.diagramApproved!==true)hardFailures.push('figure_diagram_unapproved');
  const signals={s1:s1.score,s2:deterministic.equivalent?1:(teacherComparison.equivalent===true?.85:(input.independentSolve?.25:0)),s3:unit.compatible===null?null:(unit.compatible?1:0),s4:latex.score,s5,s6};
  const weights=verificationWeights({requiresFigure:figure,weights:options.weights||env.VERIFICATION_WEIGHTS||{}});
  const keys=figure?['s1','s2','s4','s5','s6']:['s1','s2','s4','s5'];
