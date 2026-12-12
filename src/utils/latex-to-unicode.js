@@ -23,5 +23,5 @@ function convert(s,depth=0){
  }
  return o.replace(/[ \t]+/g,' ').replace(/\s+([,;])/g,'$1').trim();
 }
-export function latexToUnicode(input){let s=String(input??'').trim();s=s.replace(/^\$\$([\s\S]*)\$\$$/,'$1').replace(/^\$([\s\S]*)\$$/,'$1').replace(/^\\\[([\s\S]*)\\\]$/,'$1').replace(/^\\\(([\s\S]*)\\\)$/,'$1');return convert(s).replace(/\s{2,}/g,' ').trim();}
+export function latexToUnicode(input){let s=String(input??'').trim();s=s.replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]+)\$/g,(_,display,inline)=>display??inline).replace(/\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)/g,(_,display,inline)=>display??inline);return convert(s).replace(/\s{2,}/g,' ').trim();}
 export default latexToUnicode;
