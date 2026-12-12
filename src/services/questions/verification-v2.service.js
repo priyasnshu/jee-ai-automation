@@ -22,7 +22,8 @@ export function verifyQuestion(input={},options={}){
  const deterministic=input.independentSolve&&input.recomputedAnswer?compareExpressions(input.independentSolve,input.recomputedAnswer):{equivalent:false,method:'unavailable'};
  const teacherComparison=input.independentSolve&&input.teacherAnswer?compareExpressions(input.independentSolve,input.teacherAnswer):{equivalent:null,method:'unavailable'};
  const sourceError=Boolean(deterministic.equivalent&&input.teacherAnswer&&teacherComparison.equivalent===false);
- const unit=checkUnitSanity({expectedUnit:input.expectedUnit,actualUnit:input.actualUnit,quantityType:input.quantityType});if(unit.compatible===false)hardFailures.push('unit_mismatch');
+ const unit=checkUnitSanity({expectedUnit:input.expectedUnit,actualUnit:input.actualUnit,quantityType:input.quantityType});
+ if(unit.compatible===false)hardFailures.push('unit_mismatch');
  const latex=validateLatexFields({statement_latex:input.statementLatex,options:input.optionsLatex||[],teacher_solution_latex:input.teacherSolutionLatex});if(!latex.valid)hardFailures.push('invalid_latex');
  const census=input.census||{},s5=clamp(census.total?(census.matched??0)/census.total:(census.complete===true?1:.5));
  const figure=Boolean(input.requiresFigure||(input.figureRefs||[]).length),s6=figure?clamp(input.diagramScore??0):null;
