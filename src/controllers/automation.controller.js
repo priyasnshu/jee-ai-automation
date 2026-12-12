@@ -221,6 +221,33 @@ export async function compiledPdfDownload(req,res) {
   return res.sendFile(row.file_path);
 }
 
+
+function ownedReleaseReport(executionId,userId) {
+  return getDb().prepare(`SELECT rr.* FROM release_reports rr JOIN executions e ON e.id=rr.execution_id WHERE rr.execution_id=? AND e.user_id=? ORDER BY rr.created_at DESC LIMIT 1`).get(executionId,userId);
+}
+async function sendReleaseArtifact(req,res,field,contentType,filename) {
+  const executionRow=getExecution(req.params.id,req.auth.user_id);
+  if(!executionRow||executionRow.branch!=='pdf_questions')return res.status(404).json({error:'not_found',message:'PDF execution not found.'});
+  const report=ownedReleaseReport(req.params.id,req.auth.user_id);
+  const filePath=report?.[field];
+  if(!filePath)return res.status(404).json({error:'not_found',message:'Requested release artifact is not available.'});
+  try{await (await import('node:fs/promises')).access(filePath);}catch{return res.status(404).json({error:'missing_file',message:'Stored release artifact is unavailable.'});}
+  res.setHeader('Content-Type',contentType);
+  res.setHeader('Content-Disposition',`attachment; filename="${filename}"`);
+  if(report.draft_watermark)res.setHeader('X-Draft-Watermark','true');
+  return res.sendFile(filePath);
+}
+export function releaseReportDownload(req,res){return sendReleaseArtifact(req,res,'report_path','application/json',`release-report-${req.params.id}.json`);}
+export function certificateDownload(req,res){return sendReleaseArtifact(req,res,'certificate_path','text/html; charset=utf-8',`quality-certificate-${req.params.id}.html`);}
+export function needsReviewPdfDownload(req,res){return sendReleaseArtifact(req,res,'needs_review_pdf_path','application/pdf',`needs-review-${req.params.id}.pdf`);}
+export function answerKeyDownload(req,res){return sendReleaseArtifact(req,res,'answer_key_path','application/pdf',`answer-key-${req.params.id}.pdf`);}
+export function questionsJsonDownload(req,res){
+  const executionRow=getExecution(req.params.id,req.auth.user_id);
+  if(!executionRow||executionRow.branch!=='pdf_questions')return res.status(404).json({error:'not_found',message:'PDF execution not found.'});
+  const questions=getDb().prepare('SELECT id,question_number,question_text,statement_plain,options_json,answer,solution_text,status,verification_score,verification_signals_json,source_error_note,source_page_start,source_page_end,needs_diagram FROM questions WHERE execution_id=? ORDER BY rowid ASC').all(req.params.id);
+  return res.json({executionId:req.params.id,questions:questions.map(q=>({...q,options:safeJson(q.options_json,[]),verificationSignals:safeJson(q.verification_signals_json,{})}))});
+}
+
 export function pdfAuditDetails(req,res) {
   const executionRow=getExecution(req.params.id,req.auth.user_id);
   if(!executionRow || executionRow.branch!=='pdf_questions') return res.status(404).json({error:'not_found',message:'PDF execution not found.'});
