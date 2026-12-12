@@ -156,7 +156,7 @@ test('Phase 8 WCAG contrast tokens meet text AA and non-text boundary contrast',
 test('Phase 8 responsive rules cover Home, Create, Runs, Run detail, and Settings containers', () => {
   const html = fs.readFileSync('src/public/index.html', 'utf8');
   const css = fs.readFileSync('src/public/css/app.css', 'utf8');
-  for (const id of ['homeView', 'createView', 'executionsView', 'runDetailView', 'healthView']) {
+  for (const id of ['dashboardView', 'pdfView', 'executionsView', 'runDetailView', 'healthView']) {
     assert.match(html, new RegExp('id="' + id + '"'), id + ' view exists');
   }
   assert.match(css, /\.app-shell, \.main, \.view,[\s\S]*?min-width: 0/);
