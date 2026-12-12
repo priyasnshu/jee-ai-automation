@@ -1245,11 +1245,11 @@ body { font-family:var(--font-sans); }
 .run-detail-view{min-width:0;padding-bottom:calc(116px + env(safe-area-inset-bottom))}.run-breadcrumbs{display:flex;align-items:center;gap:9px;margin:0 0 20px;color:var(--text-muted);font-size:12px}.run-breadcrumbs a{color:var(--brand);text-decoration:none;font-weight:700}.run-breadcrumbs span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.run-detail-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}.run-detail-heading h2{margin:5px 0;overflow-wrap:anywhere;font-size:clamp(21px,3vw,30px);letter-spacing:-.035em}.run-detail-heading p{margin:5px 0 0;font-size:12px}
 .run-pipeline{margin:0 0 14px;padding:18px}.run-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.run-section-heading h3{margin:0;font-size:14px}.pipeline-timeline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0;margin:0;list-style:none}.pipeline-step{display:flex;align-items:center;gap:10px;min-width:0;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--surface-subtle)}.pipeline-indicator{display:grid;flex:0 0 25px;width:25px;height:25px;place-items:center;border:1px solid var(--border);border-radius:50%;color:var(--text-muted);font-weight:800}.pipeline-step.done .pipeline-indicator{color:var(--status-ready);border-color:color-mix(in srgb,var(--status-ready) 40%,var(--border))}.pipeline-step.running .pipeline-indicator{color:var(--status-running);border-color:var(--status-running)}.pipeline-step.failed .pipeline-indicator{color:var(--status-failed);border-color:var(--status-failed)}.pipeline-step-copy{display:grid;min-width:0;gap:3px}.pipeline-step-copy strong{overflow-wrap:anywhere;font-size:11px}.pipeline-step-copy small{color:var(--text-muted);font-size:10px}
 .run-technical-details,.question-technical-details{margin:12px 0 18px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}.run-technical-details summary,.question-technical-details summary{min-height:44px;padding:13px 15px;color:var(--text);cursor:pointer;font-size:12px;font-weight:700}.run-technical-body{padding:0 14px 14px}.run-technical-body p{font-size:11px}.run-technical-body pre{max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px}.run-pdf-section{min-width:0}.run-pdf-section #pdfPreviewPanel{display:block}.run-pdf-section .results-header{margin-bottom:14px}.run-pdf-section .audit-panel{margin-bottom:16px}.run-pdf-section .question-toolbar{margin-top:16px}
-.run-sticky-bar{position:fixed;z-index:30;right:0;bottom:0;left:240px;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:82px;padding:13px 28px calc(13px + env(safe-area-inset-bottom));border-top:1px solid var(--border);background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(18px);box-shadow:0 -12px 34px rgba(0,0,0,.08)}.run-sticky-summary{display:grid;gap:4px;min-width:0}.run-sticky-summary strong{font-size:12px}.run-sticky-summary span{color:var(--text-muted);font-size:10px}.run-sticky-actions{display:flex;align-items:center;gap:9px;flex-shrink:0}.run-sticky-actions>*{min-height:44px}.run-download-button{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.run-sticky-bar{position:fixed;z-index:30;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:82px;padding:13px 28px calc(13px + env(safe-area-inset-bottom));border-top:1px solid var(--border);background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(18px);box-shadow:0 -12px 34px rgba(0,0,0,.08)}.run-sticky-summary{display:grid;gap:4px;min-width:0}.run-sticky-summary strong{font-size:12px}.run-sticky-summary span{color:var(--text-muted);font-size:10px}.run-sticky-actions{display:flex;align-items:center;gap:9px;flex-shrink:0}.run-sticky-actions>*{min-height:44px}.run-download-button{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 .question-technical-details{margin-top:12px}.question-technical-details ul{margin:0 15px 12px 30px;color:var(--text-muted);font-size:11px}.question-technical-details>p{padding:0 14px;font-size:10px}.question-card .question-id{margin:0;color:var(--text);font-size:13px}.question-card .question-source{overflow-wrap:anywhere}.question-actions{display:flex;flex-wrap:wrap;gap:8px}.question-actions>button{min-height:44px;flex:1 1 110px}.question-actions .ghost-button{padding:10px 13px}
 @media(max-width:767px){.runs-desktop-table{display:none}.runs-mobile-cards{display:grid}.pipeline-timeline{grid-template-columns:1fr}.run-detail-heading{flex-direction:column}.run-sticky-bar{left:0;bottom:calc(62px + env(safe-area-inset-bottom));min-height:74px;padding:10px 12px;gap:8px}.run-sticky-summary strong{font-size:11px}.run-sticky-summary span{max-width:150px;line-height:1.35}.run-sticky-actions{gap:6px}.run-sticky-actions>*{min-height:44px;padding:10px 12px;font-size:11px}.run-detail-view{padding-bottom:calc(160px + env(safe-area-inset-bottom))}}
 @media(max-width:390px){.runs-filter-bar{gap:6px}.run-filter{padding-inline:11px;font-size:11px}.run-card{padding:13px}.run-card-top{align-items:flex-start}.run-sticky-bar{align-items:center}.run-sticky-actions{gap:5px}.run-sticky-actions>*{padding-inline:9px}.question-card{padding:13px}.question-inspector{grid-template-columns:minmax(0,1fr)}}
-@media(min-width:768px){.run-sticky-bar{left:240px}}@media(prefers-reduced-motion:reduce){.skeleton-row i{animation:none}}
+@media(min-width:1024px){.run-sticky-bar{left:240px}}@media(prefers-reduced-motion:reduce){.skeleton-row i{animation:none}}
 
 /* Phase 7 — Settings and shared loading / empty / error states */
 .boot-skeleton{display:grid;width:210px;gap:9px;margin:8px auto 0}.boot-skeleton i,.home-skeleton-row i,.settings-service-skeleton i,.upload-skeleton i{display:block;height:10px;border-radius:99px;background:linear-gradient(90deg,var(--surface-subtle),color-mix(in srgb,var(--surface-subtle) 55%,var(--border)),var(--surface-subtle));background-size:200% 100%;animation:phase7-shimmer 1.35s ease-in-out infinite}.boot-skeleton i:nth-child(2){width:72%}.boot-skeleton i:nth-child(3){width:46%}@keyframes phase7-shimmer{to{background-position:-200% 0}}.boot-spinner{display:none!important}
@@ -1269,3 +1269,119 @@ body { font-family:var(--font-sans); }
 @media(prefers-reduced-motion:reduce){.pipeline-skeleton-row i{animation:none}}
 
 .settings-service-copy strong{font-size:15px}.settings-service-copy span{font-size:15px}.settings-service-row .status-pill{font-size:13px}.admin-setup-content,.admin-setup-content p{font-size:15px}.create-inline-empty p{font-size:15px}.create-empty-icon{display:grid;width:34px;height:34px;flex:none;place-items:center;border:1px solid var(--border);border-radius:9px;background:var(--surface-subtle)}.create-empty-icon svg{width:20px;height:20px;fill:none;stroke:var(--text-muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+
+/* Phase 8 — final responsive, typography and accessibility audit */
+:root[data-theme='light'] { --border: #898579; --line: var(--border); --line-soft: var(--border); }
+:root[data-theme='dark'] { --border: #65758a; --line: var(--border); --line-soft: var(--border); }
+
+/* Runs, review and run-detail text floors: 15px content, 13px metadata. */
+.run-filter { min-height: 44px; font-size: 13px; }
+.runs-table th { font-size: 13px; }
+.runs-table td { font-size: 15px; }
+.runs-table td:first-child strong { font-size: 15px; }
+.runs-table td:first-child small,
+.run-card-meta,
+.run-card-updated,
+.subject-tag { font-size: 13px; }
+.subject-tag { min-height: 30px; }
+.pipeline-step-copy strong { font-size: 15px; }
+.pipeline-step-copy small { font-size: 13px; }
+.run-sticky-summary strong { font-size: 15px; }
+.run-sticky-summary span { font-size: 13px; }
+.run-technical-details summary,
+.question-technical-details summary { min-height: 44px; font-size: 15px; }
+.run-technical-body p,
+.question-technical-details > p,
+.question-technical-details ul { font-size: 15px; line-height: 1.55; }
+.run-technical-body pre { font-size: 13px; line-height: 1.55; }
+.runs-empty p, .runs-message p { font-size: 15px; }
+.health-summary, .settings-section-heading .health-summary { font-size: 13px; }
+.settings-service-copy strong { font-size: 15px; }
+.settings-service-copy span { font-size: 15px; }
+.settings-service-row .status-pill { font-size: 13px; }
+
+/* High-contrast keyboard focus for every interactive surface. */
+:where(a, button, input, textarea, select, summary, [role="button"],
+[role="tab"], [role="switch"], [role="checkbox"], [role="radio"],
+[tabindex]:not([tabindex="-1"]), .run-table-row, .run-card):focus-visible {
+  outline: 3px solid var(--brand) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 6px color-mix(in srgb, var(--brand) 28%, transparent) !important;
+}
+
+/* Minimum touch target sizing for controls, tabs, chips and toggles. */
+button, [role="button"], [role="tab"], [role="switch"], [role="checkbox"],
+[role="radio"], summary, .run-filter, .bottom-nav-item,
+[data-subject], .filter-tab, .create-tab, .theme-options button {
+  min-height: 44px;
+}
+.icon-button { min-width: 44px; min-height: 44px; }
+.run-filter { display: inline-flex; align-items: center; justify-content: center; }
+
+/* Prevent long generated titles, IDs and filenames from widening any view. */
+.app-shell, .main, .view, .topbar, .page-heading, .topbar-actions,
+.home-view, .create-view, .runs-view, .run-detail-view, .settings-view,
+.panel, .settings-service-row, .settings-appearance, .run-card,
+.run-card-top, .run-card-meta, .run-sticky-bar, .run-sticky-summary,
+.run-sticky-actions, .pipeline-step, .pipeline-step-copy,
+.question-card, .question-toolbar, .question-actions,
+.file-chip, .create-inline-empty, .admin-setup-content {
+  min-width: 0;
+  max-width: 100%;
+}
+:where(.run-card-title, .run-card-meta, .run-card-updated,
+.runs-table td, .runs-table th, .pipeline-step-copy,
+.run-sticky-summary, .run-technical-body, .question-card,
+.question-id, .question-source, .settings-service-copy,
+.admin-setup-content, .file-chip, .execution-title) {
+  overflow-wrap: anywhere;
+}
+.run-sticky-bar { left: 0; flex-wrap: wrap; }
+.run-sticky-actions { min-width: 0; flex-wrap: wrap; }
+@media (min-width: 1024px) {
+  .run-sticky-bar { left: 240px; }
+}
+@media (max-width: 1023px) {
+  .run-sticky-bar { left: 0; }
+  .runs-desktop-table { display: none; }
+  .runs-mobile-cards { display: grid; }
+}
+@media (max-width: 639px) {
+  html, body { overflow-x: clip; }
+  input, textarea, select { font-size: 16px !important; }
+  .topbar, .topbar-actions, .welcome-row, .section-heading,
+  .settings-page-header, .settings-section-heading,
+  .run-detail-heading, .run-sticky-bar { min-width: 0; }
+  .runs-filter-bar, .run-card-meta, .question-actions,
+  .button-row, .results-actions, .run-sticky-actions {
+    display: flex; flex-wrap: wrap; min-width: 0;
+  }
+  .run-sticky-bar { bottom: calc(62px + env(safe-area-inset-bottom)); padding-inline: 12px; gap: 8px; }
+  .run-sticky-actions > * { flex: 1 1 auto; }
+  .settings-service-row { align-items: flex-start; flex-wrap: wrap; }
+  .settings-service-row .status-pill { flex: none; }
+  .create-inline-empty { align-items: flex-start; flex-wrap: wrap; }
+  .create-inline-empty button { flex: 1 1 100%; }
+}
+@media (max-width: 380px) {
+  .topbar { padding-inline: 9px; gap: 6px; }
+  .topbar-actions { gap: 4px; }
+  .user-badge { max-width: 68px; }
+  .view { padding-inline: 10px; }
+  .panel { padding-inline: 11px; }
+  .runs-filter-bar { gap: 6px; }
+  .run-filter { padding-inline: 10px; }
+  .run-card { padding: 12px; }
+  .run-sticky-bar { padding-inline: 9px; }
+}
+
+/* Reduced motion is a true opt-out, including every shimmer/skeleton animation. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
