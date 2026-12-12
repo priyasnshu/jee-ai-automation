@@ -82,3 +82,44 @@ test('Run detail loading uses skeletons and execution failures replace stale dat
   assert.match(js, /if\(state\.executionsError\)/);
   assert.match(js, /data-run-detail-retry/);
 });
+
+
+test('Phase 8 typography floors cover Runs, Review, Run detail, and Settings', () => {
+  const css = fs.readFileSync('src/public/css/app.css', 'utf8');
+  for (const selector of [
+    '.run-filter', '.runs-table th', '.runs-table td', '.run-card-meta',
+    '.run-card-updated', '.subject-tag', '.pipeline-step-copy strong',
+    '.pipeline-step-copy small', '.run-sticky-summary strong',
+    '.run-sticky-summary span', '.run-technical-details summary',
+    '.question-technical-details summary', '.run-technical-body p',
+    '.question-technical-details > p', '.question-technical-details ul'
+  ]) assert.ok(css.includes(selector), 'typography rule exists: ' + selector);
+  assert.match(css, /\.run-filter\s*\{[^}]*font-size:\s*13px/);
+  assert.match(css, /\.runs-table th\s*\{[^}]*font-size:\s*13px/);
+  assert.match(css, /\.runs-table td\s*\{[^}]*font-size:\s*15px/);
+  assert.match(css, /\.run-card-meta\s*,?\s*\.run-card-updated\s*,?\s*\.subject-tag\s*\{[^}]*font-size:\s*13px/s);
+  assert.match(css, /\.run-technical-body pre\s*\{[^}]*font-size:\s*13px/);
+  assert.match(css, /\.settings-service-copy span\s*\{[^}]*font-size:\s*15px/);
+});
+
+test('Phase 8 mobile inputs are 16px and sticky bar respects the desktop-only sidebar offset', () => {
+  const css = fs.readFileSync('src/public/css/app.css', 'utf8');
+  assert.match(css, /@media\s*\(max-width:\s*639px\)[\s\S]*?input,\s*textarea,\s*select\s*\{\s*font-size:\s*16px\s*!important/);
+  assert.match(css, /@media\s*\(min-width:\s*1024px\)\s*\{\s*\.run-sticky-bar\s*\{\s*left:\s*240px/);
+  assert.doesNotMatch(css, /@media\s*\(min-width:\s*768px\)\s*\{\s*\.run-sticky-bar\s*\{\s*left:\s*240px/);
+  assert.match(css, /\.run-sticky-bar\{position:fixed;z-index:30;right:0;bottom:0;left:0;/);
+  assert.match(css, /@media\s*\(max-width:\s*1023px\)[\s\S]*?\.run-sticky-bar\s*\{\s*left:\s*0/);
+});
+
+test('Phase 8 touch targets, keyboard focus, responsive overflow and reduced motion are enforced', () => {
+  const css = fs.readFileSync('src/public/css/app.css', 'utf8');
+  assert.match(css, /button,\s*\[role="button"\],\s*\[role="tab"\][\s\S]*?min-height:\s*44px/);
+  assert.match(css, /:focus-visible/);
+  assert.match(css, /outline:\s*3px solid var\(--brand\)/);
+  assert.match(css, /@media\s*\(max-width:\s*380px\)/);
+  assert.match(css, /overflow-wrap:\s*anywhere/);
+  assert.match(css, /html, body\s*\{\s*overflow-x:\s*clip/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?animation:\s*none\s*!important;[\s\S]*?transition:\s*none\s*!important/);
+  assert.match(css, /:root\[data-theme='light'\]\s*\{[^}]*--border:\s*#898579/i);
+  assert.match(css, /:root\[data-theme='dark'\]\s*\{[^}]*--border:\s*#65758a/i);
+});
