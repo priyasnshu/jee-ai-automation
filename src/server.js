@@ -2,23 +2,48 @@ import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { connectRedis, closeRedis } from './queues/redis.js';
-import { closeDb } from './database/index.js';
+import { closeDb, runMigrations } from './database/index.js';
 import { logger } from './services/logger.js';
 
+const embeddedWorker = process.env.EMBEDDED_WORKER === 'true';
+let closeAutomationWorker;
+let closeQueues;
+
 await connectRedis();
+
+if (embeddedWorker) {
+  // Ensure the schema is ready before the worker's first heartbeat write.
+  runMigrations();
+  ({ closeAutomationWorker } = await import('./workers/automation.worker.js'));
+  ({ closeQueues } = await import('./queues/queues.js'));
+}
+
 const app = createApp();
 const server = createServer(app);
 
 server.listen(env.PORT, env.HOST, () => {
-  logger.info({ host: env.HOST, port: env.PORT }, 'API server started');
+  logger.info({ host: env.HOST, port: env.PORT, embeddedWorker }, 'API server started');
 });
 
+let shuttingDown = false;
 const shutdown = async signal => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   logger.info({ signal }, 'API server shutting down');
-  server.close(async () => {
-    await closeRedis();
-    closeDb();
-    process.exit(0);
+
+  server.close(async error => {
+    try {
+      if (embeddedWorker) {
+        await closeAutomationWorker();
+        await closeQueues();
+      }
+      await closeRedis();
+      closeDb();
+      process.exit(error ? 1 : 0);
+    } catch (shutdownError) {
+      logger.error({ err: shutdownError }, 'API server shutdown failed');
+      process.exit(1);
+    }
   });
 };
 
