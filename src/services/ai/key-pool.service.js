@@ -172,6 +172,24 @@ export function getAiHealth() {
   return { keys: keys.map(row => ({ id:row.id,label:row.label,project_label:row.project_label,last4:row.last4,status:row.status,cooldown_until:row.cooldown_until,rpd_used:row.rpd_used,next_reset:nextQuotaReset().toISOString(),last_error_class:row.last_error_class })),
     healthy_key_count: keys.filter(row=>row.status==='healthy').length, circuit: getAiCircuitStatus() };
 }
+export function getAiQuotaSnapshot(model = env.GEMINI_MODEL) {
+  const limits = limitsFor(model || 'default');
+  const keys = listAiKeys();
+  const active = keys.filter(key => key.status !== 'disabled');
+  const now = Date.now();
+  const remainingDailyQuota = active.reduce((sum, key) => {
+    const used = key.rpd_day_bucket === dayBucket() ? Number(key.rpd_used || 0) : 0;
+    return sum + Math.max(0, limits.rpd - used);
+  }, 0);
+  const healthyKeys = keys.filter(key => key.status === 'healthy' && Number(key.rpm_used || 0) < limits.rpm).length;
+  const coolingKeys = keys.filter(key => key.status === 'cooling' && (!key.cooldown_until || Date.parse(key.cooldown_until) > now));
+  const coolingUntil = coolingKeys.map(key => Date.parse(key.cooldown_until)).filter(Number.isFinite);
+  return { model, healthyKeys, coolingKeys: coolingKeys.length, disabledKeys: keys.filter(key => key.status === 'disabled').length,
+    totalKeys: keys.length, dailyCapacity: remainingDailyQuota, remainingDailyQuota,
+    requestsPerMinutePerKey: limits.rpm, dailyLimitPerKey: limits.rpd,
+    nextQuotaReset: nextQuotaReset().toISOString(),
+    nextKeyAvailableAt: healthyKeys ? new Date().toISOString() : coolingUntil.length ? new Date(Math.min(...coolingUntil)).toISOString() : nextQuotaReset().toISOString() };
+}
 export async function runWithKeyPool({ models, request, maxSameKeyRetries = 3, timeoutMs = 60_000, random = Math.random, wait = sleep }) {
   const modelChain = [...new Set((models ?? []).filter(Boolean))];
   if (!modelChain.length) throw new Error('No Gemini model configured. Set GEMINI_MODEL or GEMINI_MODEL_CHAIN.');
