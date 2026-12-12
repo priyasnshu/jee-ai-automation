@@ -22,8 +22,8 @@ function normalizeBox(box) {
 }
 function parsePageSize(output, pageNumber) {
   const escaped = String(pageNumber).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = output.match(new RegExp('Page\\s+' + escaped + '\\s+size:\\s+([0-9.]+)\\s+x\\s+([0-9.]+)\\s+pts', 'i')) ||
-    output.match(/Page size:\\s+([0-9.]+)\\s+x\\s+([0-9.]+)\\s+pts/i);
+  const match = output.match(new RegExp('Page\\s+' + escaped + '\\s+size:\\s+([0-9.]+)\s+x\\s+([0-9.]+)\s+pts', 'i')) ||
+    output.match(/Page size:\s+([0-9.]+)\s+x\\s+([0-9.]+)\s+pts/i);
   if (!match) throw new Error('Could not read PDF page dimensions from pdfinfo output.');
   return { width: Number(match[1]), height: Number(match[2]) };
 }
@@ -42,7 +42,7 @@ export async function renderPdfRegionCrop({ pdfPath, pageNumber = 1, box2d, outp
   const width = Math.max(1, Math.min(pageWidth - x, Math.ceil(((box.xMax - box.xMin) / 1000) * pageWidth)));
   const height = Math.max(1, Math.min(pageHeight - y, Math.ceil(((box.yMax - box.yMin) / 1000) * pageHeight)));
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
-  const prefix = outputPath.replace(/\\.png$/i, '');
+  const prefix = outputPath.replace(/\.png$/i, '');
   await execFile('pdftoppm', ['-f', String(pageNumber), '-l', String(pageNumber), '-r', String(dpi), '-x', String(x), '-y', String(y), '-W', String(width), '-H', String(height), '-singlefile', '-png', pdfPath, prefix], { maxBuffer: 4 * 1024 * 1024 });
   const generated = prefix + '.png';
   if (generated !== outputPath) await fs.rename(generated, outputPath);
