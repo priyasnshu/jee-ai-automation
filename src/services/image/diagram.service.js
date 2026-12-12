@@ -4,7 +4,7 @@ import { env } from '../../config/env.js';
 import { getDb } from '../../database/index.js';
 import { internalId } from '../../utils/ids.js';
 import { json } from '../../utils/json.js';
-import { scoreDiagramRubric, DIAGRAM_SCORE_WEIGHTS, evaluateDiagramGateV2 } from './diagram.score.js';
+import { scoreDiagramRubric, DIAGRAM_SCORE_WEIGHTS, evaluateDiagramGateV2, deriveRequiredDiagramLabels } from './diagram.score.js';
 import { generateDiagramV2 } from './diagram-v2.service.js';
 import { logger } from '../logger.js';
 import { runSecondaryVerification, secondaryVerifierStatus } from '../ai/verifier.service.js';
@@ -45,6 +45,7 @@ function critiqueFrom(result) { return String(result?.critique ?? result?.summar
 export async function generateDiagram({ executionId, question, diagramType, reason, requiredLabels = [], sourceSlideImagePath } = {}) {
   if (!executionId || !question?.id || typeof question.question_text !== 'string') throw new TypeError('executionId and a persisted question are required.');
   if (!Array.isArray(requiredLabels)) throw new TypeError('requiredLabels must be an array.');
+  const diagramRequiredLabels = deriveRequiredDiagramLabels(question.question_text, requiredLabels);
   const engine = routeDiagramEngine({ diagramType, questionText: question.question_text });
   const id = internalId('diagram');
   const dir = path.resolve(process.cwd(), 'storage/diagrams');
@@ -61,7 +62,7 @@ export async function generateDiagram({ executionId, question, diagramType, reas
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const draft = buildDeterministicScientificDiagram({
       engine, diagramType, questionText: [question.question_text, reason, lastCritique].filter(Boolean).join('\n\nCritique to address:\n'),
-      requiredLabels
+      requiredLabels: diagramRequiredLabels
     });
     const svg = sanitizeSvg(draft.svg);
     await fs.writeFile(filePath, svg, { encoding: 'utf8', mode: 0o600 });
@@ -76,7 +77,7 @@ export async function generateDiagram({ executionId, question, diagramType, reas
           'Score each rubric dimension 0..1: geometric_structure, scientific_correctness, labels_and_annotations, question_consistency, visual_quality.',
           'Return JSON with dimension_scores, quoted_evidence, critique, decision. The rubric is advisory; deterministic code owns all hard checks.',
           'Hard failures include wrong topology/direction/polarity, missing or invented objects, incorrect units/values, mislabelled objects, question contradiction, illegible essential labels, and unsafe SVG.',
-          `ENGINE: ${engine}\nDIAGRAM TYPE: ${diagramType}\nREASON: ${reason ?? ''}\nQUESTION: ${question.question_text}\nREQUIRED LABELS: ${JSON.stringify(requiredLabels)}\nSPEC: ${JSON.stringify(draft.spec)}\nPRIOR CRITIQUE: ${lastCritique}`
+          `ENGINE: ${engine}\nDIAGRAM TYPE: ${diagramType}\nREASON: ${reason ?? ''}\nQUESTION: ${question.question_text}\nREQUIRED LABELS: ${JSON.stringify(diagramRequiredLabels)}\nSPEC: ${JSON.stringify(draft.spec)}\nPRIOR CRITIQUE: ${lastCritique}`
         ].join('\n\n');
         const images = [previewPath];
         if (sourceSlideImagePath) images.push(path.resolve(sourceSlideImagePath));
@@ -101,12 +102,15 @@ export async function generateDiagram({ executionId, question, diagramType, reas
   await fs.rm(previewPath, { force: true }).catch(() => {});
   let diagramV2;
   const figureRef = question.figure_ref ?? (() => { try { return JSON.parse(question.figure_ref_json || 'null'); } catch { return null; } })();
-  if (figureRef?.box_2d && question.source_pdf_path) {
+  const sourceRecord = question.source_file_id ? db.prepare('SELECT relative_path FROM uploaded_files WHERE id=?').get(question.source_file_id) : null;
+  const sourcePdfValue = question.source_pdf_path ?? sourceRecord?.relative_path;
+  const sourcePdfPath = sourcePdfValue ? path.resolve(process.cwd(), sourcePdfValue) : null;
+  if (figureRef?.box_2d && sourcePdfPath) {
     diagramV2 = await generateDiagramV2({
-      sourcePdfPath: question.source_pdf_path,
+      sourcePdfPath,
       pageNumber: Number(question.source_page || 1),
       figureRef,
-      requiredLabels,
+      requiredLabels: diagramRequiredLabels,
       ocrLabels: question.ocr_labels ?? [],
       cleanedOcrLabels: question.cleaned_ocr_labels,
       stemText: question.question_text,
@@ -121,7 +125,7 @@ export async function generateDiagram({ executionId, question, diagramType, reas
     // No source crop or measured SVG/crop comparison is available: fail closed.
     diagramV2 = evaluateDiagramGateV2({
       rubric: final.rubric,
-      requiredLabels,
+      requiredLabels: diagramRequiredLabels,
       ocrLabels: question.ocr_labels ?? [],
       stemText: question.question_text,
       renderMode: 'svg_redraw',
