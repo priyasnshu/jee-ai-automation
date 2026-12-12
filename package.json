@@ -36,7 +36,8 @@
     "pdfjs-dist": "6.4.299",
     "playwright": "latest",
     "mathjs": "^15.1.0",
-    "katex": "^0.16.27"
+    "katex": "^0.16.27",
+    "pngjs": "^7.0.0"
   },
   "devDependencies": {}
 }
