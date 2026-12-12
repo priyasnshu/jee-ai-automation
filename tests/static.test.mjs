@@ -150,3 +150,16 @@ test('Phase 8 WCAG contrast tokens meet text AA and non-text boundary contrast',
   assert.match(css, /\.settings-view small,\s*\.settings-view \.eyebrow,\s*\.settings-view \.muted,[\s\S]*?font-size: 13px/);
   assert.match(css, /\.run-breadcrumbs, \.run-detail-heading p,[\s\S]*?font-size: 13px/);
 });
+
+
+test('Phase 8 responsive rules cover Home, Create, Runs, Run detail, and Settings containers', () => {
+  const html = fs.readFileSync('src/public/index.html', 'utf8');
+  const css = fs.readFileSync('src/public/css/app.css', 'utf8');
+  for (const id of ['homeView', 'createView', 'executionsView', 'runDetailView', 'healthView']) {
+    assert.match(html, new RegExp('id="' + id + '"'), id + ' view exists');
+  }
+  assert.match(css, /\.app-shell, \.main, \.view,[\s\S]*?min-width: 0/);
+  assert.match(css, /@media\s*\(max-width:\s*1023px\)[\s\S]*?\.runs-desktop-table\s*\{\s*display:\s*none/);
+  assert.match(css, /@media\s*\(max-width:\s*380px\)[\s\S]*?\.topbar/);
+  assert.match(css, /@media\s*\(min-width:\s*1024px\)[\s\S]*?\.run-sticky-bar\s*\{\s*left:\s*240px/);
+});
