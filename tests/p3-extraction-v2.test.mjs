@@ -14,7 +14,7 @@ test('box2d normalized conversion and clamping',()=>{
 test('Stage A plus Stage B sliding window attaches continuation and solution-only pages',()=>{
  const pages=[{pageNumber:1,text:'Q1. Find x'},{pageNumber:2,text:'continued: assume x positive'},{pageNumber:3,text:'Solution: x = 4'}];
  const cs=pages.map(p=>({page_class:classifyPageHeuristic(p)}));assert.deepEqual(cs.map(x=>x.page_class),['QUESTION','CONTINUATION','SOLUTION_ONLY']);
- const units=buildQuestionUnits(buildSlidingWindows(pages,cs));assert.ok(units.some(u=>u.hasSolutionOnly&&u.pageNumbers.includes(1)&&u.pageNumbers.includes(3)));
+ const units=buildQuestionUnits(buildSlidingWindows(pages,cs));assert.ok(units.some(u=>u.hasSolutionOnly&&u.pageNumbers.includes(1)&&u.pageNumbers.includes(3)));assert.equal(units.length,1);
 });
 test('Stage D census flags missed stem, numbering gap, incomplete MCQ and missing figure',()=>{
  const census={items:[{question_number:'1',first_eight_words:'Find speed of the car now',option_count:4,mentions_figure:false},{question_number:'3',first_eight_words:'As shown in figure find force',option_count:4,mentions_figure:true}]};

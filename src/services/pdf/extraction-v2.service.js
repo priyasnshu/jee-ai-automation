@@ -22,13 +22,19 @@ export function buildSlidingWindows(pages,classifications,radius=1){
  return pages.map((page,i)=>({centerPage:page.pageNumber,pages:pages.slice(Math.max(0,i-radius),Math.min(pages.length,i+radius+1)),classes:classifications.slice(Math.max(0,i-radius),Math.min(pages.length,i+radius+1))}));
 }
 export function buildQuestionUnits(windows){
- const out=[],seen=new Set();
- for(const w of windows){const c=w.pages.findIndex(p=>p.pageNumber===w.centerPage);const kind=w.classes[c]?.page_class??w.classes[c];
-  if(!['QUESTION','CONTINUATION','SOLUTION_ONLY'].includes(kind))continue;
-  const pages=w.pages.filter((p,i)=>['QUESTION','CONTINUATION','SOLUTION_ONLY'].includes(w.classes[i]?.page_class??w.classes[i]));
-  const key=pages.map(p=>p.pageNumber).join(',');if(seen.has(key))continue;seen.add(key);
-  out.push({pages,pageNumbers:pages.map(p=>p.pageNumber),hasSolutionOnly:w.classes.some(x=>(x?.page_class??x)==='SOLUTION_ONLY')});
- }return out;
+ const ordered=windows.map(w=>{const i=w.pages.findIndex(p=>p.pageNumber===w.centerPage);return {page:w.pages[i],classification:w.classes[i]?.page_class??w.classes[i]};}).filter(x=>x.page);
+ const units=[];let current=null;
+ const flush=()=>{if(current){current.pageNumbers=current.pages.map(p=>p.pageNumber);current.hasSolutionOnly=current.classes.includes('SOLUTION_ONLY');units.push(current);current=null;}};
+ for(const item of ordered){
+  const kind=item.classification;
+  if(kind==='QUESTION'){flush();current={pages:[item.page],classes:[kind]};}
+  else if(['CONTINUATION','SOLUTION_ONLY'].includes(kind)){
+   if(!current)current={pages:[],classes:[]};
+   current.pages.push(item.page);current.classes.push(kind);
+  }else if(current&&kind==='END')flush();
+ }
+ flush();
+ return units.filter(u=>u.pages.length).map(({pages,classes,pageNumbers,hasSolutionOnly})=>({pages,classes,pageNumbers,hasSolutionOnly}));
 }
 export async function reconcileWithTargetedRetry(census,questions,pageNumber,reextract=async()=>null,context={}){
  let audit=reconcilePageCensus(census,questions,pageNumber);
@@ -39,7 +45,7 @@ export function reconcilePageCensus(census,questions,pageNumber){
  const found=census?.items??[],extracted=(questions??[]).filter(q=>(q.source?.pages??[]).includes(pageNumber)),issues=[];
  const stems=extracted.map(q=>firstWords(q.statement_plain));
  for(const item of found)if(!stems.some(s=>s===firstWords(item.first_eight_words)||s.includes(firstWords(item.first_eight_words))))issues.push({type:'missed_question',page:pageNumber,stem:item.first_eight_words});
- for(const q of extracted){if(q.type==='single_mcq'&&q.options.length!==4)issues.push({type:'option_count',page:pageNumber,expected:4,actual:q.options.length,stem:firstWords(q.statement_plain)});if(/as shown in (the )?figure/i.test(q.statement_plain)&&!q.figure_refs.some(f=>f.page===pageNumber))issues.push({type:'missing_figure_ref',page:pageNumber,stem:firstWords(q.statement_plain)});}
+ for(const q of extracted){if(['single_mcq','multi_mcq'].includes(q.type)&&q.options.length!==4)issues.push({type:'option_count',page:pageNumber,expected:4,actual:q.options.length,stem:firstWords(q.statement_plain)});if(/as shown in (the )?figure/i.test(q.statement_plain)&&!q.figure_refs.some(f=>f.page===pageNumber))issues.push({type:'missing_figure_ref',page:pageNumber,stem:firstWords(q.statement_plain)});}
  const nums=found.map(x=>Number(x.question_number)).filter(Number.isFinite).sort((a,b)=>a-b);for(let i=1;i<nums.length;i++)if(nums[i]>nums[i-1]+1)issues.push({type:'numbering_gap',page:pageNumber,after:nums[i-1],before:nums[i]});
  return {ok:issues.length===0,issues,censusCount:found.length,extractedCount:extracted.length};
 }
