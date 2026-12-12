@@ -16,7 +16,7 @@ export function scoreDiagramRubric(rubric = {}, hardFailures = [], threshold = 0
   return { weighted, score: weighted, approved: weighted >= normalizedThreshold && failures.length === 0, threshold: normalizedThreshold, hardFailureCount: failures.length };
 }
 
-const normalizeDiagramLabel = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/[\\s{}]/g, '').replace(/[′’]/g, "'");
+const normalizeDiagramLabel = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/[\s{}]/g, '').replace(/[′’]/g, "'");
 function labelPresent(label, labels) {
   const expected = normalizeDiagramLabel(label);
   return labels.some(value => normalizeDiagramLabel(typeof value === 'object' ? value.text ?? value.label : value) === expected);
@@ -29,8 +29,8 @@ function hasAngleOrValueConflict(required, observed) {
     const angle = expected.match(/(?:∠|angle)([a-z0-9]+)/);
     const seenAngle = actual.match(/(?:∠|angle)([a-z0-9]+)/);
     if (angle && seenAngle && angle[1] !== seenAngle[1]) return true;
-    const numeric = expected.match(/-?\\d+(?:\\.\\d+)?(?:°|deg)?/);
-    const seenNumeric = actual.match(/-?\\d+(?:\\.\\d+)?(?:°|deg)?/);
+    const numeric = expected.match(/-?\d+(?:\\.\d+)?(?:°|deg)?/);
+    const seenNumeric = actual.match(/-?\d+(?:\\.\d+)?(?:°|deg)?/);
     return Boolean(numeric && seenNumeric && numeric[0] !== seenNumeric[0] && actual.includes(expected.replace(numeric[0], '')));
   });
 }
