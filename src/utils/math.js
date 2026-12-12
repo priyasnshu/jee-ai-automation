@@ -1,3 +1,5 @@
+import { latexToUnicode } from './latex-to-unicode.js';
+
 const superscript = Object.freeze({ '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','+':'⁺','-':'⁻','=':'⁼','(':'⁽',')':'⁾','n':'ⁿ','i':'ⁱ' });
 
 function superscriptize(value) {
@@ -7,8 +9,8 @@ function superscriptize(value) {
 }
 
 export function normalizeMathText(input) {
-  let text = String(input ?? '');
-  const original = text;
+  const original = String(input ?? '');
+  let text = latexToUnicode(original);
 
   const latexSymbols = [
     [/\\theta\b/g, 'θ'], [/\\pi\b/g, 'π'], [/\\mu\b/g, 'μ'], [/\\Omega\b/g, 'Ω'],
@@ -40,3 +42,5 @@ export function normalizeForHash(input) {
     .trim()
     .replace(/\s+/g, ' ');
 }
+
+export { latexToUnicode } from './latex-to-unicode.js';
