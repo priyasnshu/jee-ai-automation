@@ -3,9 +3,6 @@ import { redis } from '../queues/redis.js';
 import { QUEUE_NAMES, queues } from '../queues/queues.js';
 import { logger } from '../services/logger.js';
 import { updateExecutionStatus, updateExecutionProgress, createStep, updateStep, logExecution, setExecutionRouterOutput } from '../services/execution.service.js';
-import { routeInstruction } from '../services/ai/router.service.js';
-import { processPdfQuestionsExecution } from '../services/pdf/pipeline.js';
-import { regenerateQuestion } from '../services/questions/processing.js';
 import { workerHeartbeat } from './heartbeat.js';
 import { AllKeysExhaustedError, getAiConcurrency } from '../services/ai/key-pool.service.js';
 
@@ -24,6 +21,7 @@ async function routeJob(job) {
   const stepId = createStep(executionId, 1, 'ai-router', 'classify automation request');
   updateStep(stepId, 'running');
   try {
+    const { routeInstruction } = await import('../services/ai/router.service.js');
     const output = await routeInstruction(input, inputMetadata);
     setExecutionRouterOutput(executionId, output);
     updateStep(stepId, 'completed', { branch: output.branch, confidence: output.confidence });
@@ -47,13 +45,19 @@ async function routeJob(job) {
   }
 }
 
-const automationWorker = new Worker(QUEUE_NAMES.automation, routeJob, { connection: redis, concurrency: 2 });
+const embeddedWorker = process.env.EMBEDDED_WORKER === 'true';
+const automationConcurrency = embeddedWorker ? 1 : 2;
+const pdfConcurrency = embeddedWorker ? 1 : getAiConcurrency();
+
+const automationWorker = new Worker(QUEUE_NAMES.automation, routeJob, { connection: redis, concurrency: automationConcurrency });
 const pdfWorker = new Worker(QUEUE_NAMES.pdfProcessing, async job => {
   if (job.name === 'regenerate-question') {
+    const { regenerateQuestion } = await import('../services/questions/processing.js');
     return regenerateQuestion({ questionId: job.data.questionId, userId: job.data.userId });
   }
   const { executionId } = job.data;
   try {
+    const { processPdfQuestionsExecution } = await import('../services/pdf/pipeline.js');
     const result = await processPdfQuestionsExecution({ executionId });
     return { executionId, status: result.status };
   } catch (error) {
@@ -66,7 +70,7 @@ const pdfWorker = new Worker(QUEUE_NAMES.pdfProcessing, async job => {
     }
     throw error;
   }
-}, { connection: redis, concurrency: getAiConcurrency() });
+}, { connection: redis, concurrency: pdfConcurrency });
 
 automationWorker.on('error', err => logger.error({ err }, 'Automation worker error'));
 pdfWorker.on('error', err => logger.error({ err }, 'PDF worker error'));
