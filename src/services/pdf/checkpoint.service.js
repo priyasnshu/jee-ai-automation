@@ -14,8 +14,15 @@ export async function runIdempotentUnit({executionId,fileId,pageBatchKey,stage,p
  for(const [k,v] of Object.entries({executionId,fileId,pageBatchKey,stage,promptVersion,model,cacheKey}))if(typeof v!=='string'||!v.trim())throw new TypeError(k+' is required');
  if(typeof execute!=='function')throw new TypeError('execute must be a function');
  const db=getDb(), identity=[executionId,fileId,pageBatchKey,stage,promptVersion,model];
- const existing=db.prepare('SELECT * FROM pipeline_work_units WHERE execution_id=? AND file_id=? AND page_batch_key=? AND stage=? AND prompt_version=? AND model=?').get(...identity);
- if(existing?.status==='completed')return {parsed:safeJsonParse(existing.parsed_output_json),raw:safeJsonParse(existing.raw_output_json),fromCheckpoint:true,fromCache:false,aiCalls:0};
+ const claim=db.transaction(()=>{
+  const current=db.prepare('SELECT * FROM pipeline_work_units WHERE execution_id=? AND file_id=? AND page_batch_key=? AND stage=? AND prompt_version=? AND model=?').get(...identity);
+  if(current?.status==='completed')return {completed:current};
+  if(current?.status==='running'&&Date.now()-Date.parse(current.started_at||0)<60_000)
+   throw Object.assign(new Error('This work unit is already running.'),{code:'WORK_UNIT_IN_PROGRESS'});
+   return {completed:null};
+ });
+ const claimed=claim();
+ if(claimed.completed)return {parsed:safeJsonParse(claimed.completed.parsed_output_json),raw:safeJsonParse(claimed.completed.raw_output_json),fromCheckpoint:true,fromCache:false,aiCalls:0};
  const cached=db.prepare('SELECT * FROM ai_response_cache WHERE cache_key=?').get(cacheKey);
  if(cached){
   const parsed=safeJsonParse(cached.parsed_output_json),raw=safeJsonParse(cached.raw_output_json);
