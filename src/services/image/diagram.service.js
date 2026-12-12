@@ -145,7 +145,7 @@ export async function generateDiagram({ executionId, question, diagramType, reas
   const approvalStatus = final.score.approved && diagramV2.approved ? 'approved' : 'needs_review';
   const renderMode = diagramV2.renderMode ?? 'svg_redraw';
   db.prepare(`UPDATE diagrams SET file_path=?,svg_path=?,engine=?,spec_json=?,tool_export_json=?,approval_score=?,approval_status=?,attempt_count=?,provider=?,model=?,prompt=?,render_mode=?,box_2d_json=?,crop_path=?,cleaned_crop_path=?,ocr_labels_json=?,edge_overlap_score=?,label_loss_flags_json=? WHERE id=?`)
-    .run(filePath, filePath, engine, json(final.spec), json(final.toolExport), final.score.weighted, approvalStatus, final.attempt,
+    .run(diagramV2.filePath ?? filePath, filePath, engine, json(final.spec), json(final.toolExport), final.score.weighted, approvalStatus, final.attempt,
       final.reviewer.provider, final.reviewer.model, String(reason ?? ''), renderMode,
       figureRef?.box_2d ? json(figureRef.box_2d) : null, diagramV2.cropPath ?? null, diagramV2.cleanedCropPath ?? null,
       json(ocrLabels), diagramV2.edgeOverlapScore ?? null, json(diagramV2.labelLossFlags ?? []), id);
@@ -153,7 +153,7 @@ export async function generateDiagram({ executionId, question, diagramType, reas
     .run(engine, json(final.spec), final.score.weighted, approvalStatus, question.id);
   const renderModeLabel = ({ faithful_crop: 'Faithful crop', cleaned_crop: 'Cleaned crop', svg_redraw: 'Redrawn SVG' })[renderMode];
   logger.info({ executionId, questionId: question.id, diagramId: id, engine, attemptCount: final.attempt, approvalStatus, renderMode, score: final.score.weighted }, 'Scientific diagram review completed');
-  return { id, filePath, engine, provider: final.reviewer.provider, model: final.reviewer.model, score: final.score.weighted, approvalStatus, attemptCount: final.attempt, spec: final.spec, toolExport: final.toolExport, critique: final.critique, renderMode, renderModeLabel, cropPath: diagramV2.cropPath ?? null, cleanedCropPath: diagramV2.cleanedCropPath ?? null, edgeOverlapScore: diagramV2.edgeOverlapScore ?? null, labelLossFlags: diagramV2.labelLossFlags ?? [], hardFailures: diagramV2.hardFailures ?? [] };
+  return { id, filePath: diagramV2.filePath ?? filePath, svgPath: filePath, engine, provider: final.reviewer.provider, model: final.reviewer.model, score: final.score.weighted, approvalStatus, attemptCount: final.attempt, spec: final.spec, toolExport: final.toolExport, critique: final.critique, renderMode, renderModeLabel, cropPath: diagramV2.cropPath ?? null, cleanedCropPath: diagramV2.cleanedCropPath ?? null, edgeOverlapScore: diagramV2.edgeOverlapScore ?? null, labelLossFlags: diagramV2.labelLossFlags ?? [], hardFailures: diagramV2.hardFailures ?? [] };
 }
 
 export function diagramProviderStatus() {
