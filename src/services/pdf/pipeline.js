@@ -98,15 +98,17 @@ async function processPdfQuestionsExecutionInternal({executionId}){
   });
 
   const batchState=[];const aggregate={pass1:[],pass2:[],canonical:[]};
-  const model=env.MOCK_EXTERNAL_SERVICES?'mock':(env.GEMINI_MODEL||env.GEMINI_VISION_MODEL||'gemini-default');
-  const pace=async()=>{if(!execution.slow_mode||env.MOCK_EXTERNAL_SERVICES)return;const quota=getAiQuotaSnapshot(model);if(!quota.healthyKeys)return;const perMinute=quota.healthyKeys*quota.requestsPerMinutePerKey;await new Promise(resolve=>setTimeout(resolve,Math.ceil(60000/perMinute)));};
+  const model=env.MOCK_EXTERNAL_SERVICES?'mock':(env.GEMINI_MODEL||env.GEMINI_MODEL_CHAIN[0]||'gemini-default');
+  const pace=async(modelName=model)=>{if(!execution.slow_mode||env.MOCK_EXTERNAL_SERVICES)return;const quota=getAiQuotaSnapshot(modelName);if(!quota.healthyKeys)return;const perMinute=quota.healthyKeys*quota.requestsPerMinutePerKey;await new Promise(resolve=>setTimeout(resolve,Math.ceil(60000/perMinute)));};
   const runPassUnit=async({state,pages,index,passNumber})=>{
     const promptVersion=passNumber===1?'pdf-extraction-v1':'pdf-verification-v1';
-    const contentHash=await computePageBatchHash(pages,{promptVersion,model});
+    const imageBatch=pages.every(page=>Boolean(page.imagePath));
+    const unitModel=passNumber===1&&imageBatch?(env.GEMINI_VISION_MODEL||model):(passNumber===2&&imageBatch&&env.SECONDARY_VERIFIER_PROVIDER==='openai'?env.OPENAI_VISION_MODEL:model);
+    const contentHash=await computePageBatchHash(pages,{promptVersion,model:unitModel});
     const stage=passNumber===1?'pass_1':'pass_2';
-    const cacheKey=await computePageBatchHash(pages,{promptVersion:promptVersion+'|'+stage,model});
-    const output=await runIdempotentUnit({executionId,fileId:state.file.id,pageBatchKey:`batch-${index+1}-${contentHash.slice(0,16)}`,stage,promptVersion,model,cacheKey,
-      execute:async()=>{await pace();const parsed=await extractPass(pages,passNumber,state.file.original_name);return {raw:parsed,parsed};},
+    const cacheKey=await computePageBatchHash(pages,{promptVersion:promptVersion+'|'+stage,model:unitModel});
+    const output=await runIdempotentUnit({executionId,fileId:state.file.id,pageBatchKey:`batch-${index+1}-${contentHash.slice(0,16)}`,stage,promptVersion,model:unitModel,cacheKey,
+      execute:async()=>{await pace(unitModel);const parsed=await extractPass(pages,passNumber,state.file.original_name);return {raw:parsed,parsed};},
       persist:parsed=>persistCandidates(executionId,state.file,passNumber,`batch-${index+1}`,parsed)});
     return output.parsed;
   };
