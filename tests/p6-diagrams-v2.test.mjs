@@ -12,7 +12,7 @@ process.env.SESSION_SECRET = 'p6-test-session-secret-at-least-32-characters';
 process.env.ADMIN_EMAIL = 'p6-tests@example.invalid';
 
 const { isDarkChalkboard, cleanChalkboardRgba, computeEdgeOverlapScore } = await import('../src/services/image/chalkboard-clean.js');
-const { evaluateDiagramGateV2, selectDiagramCandidateV2 } = await import('../src/services/image/diagram.score.js');
+const { evaluateDiagramGateV2, selectDiagramCandidateV2, deriveRequiredDiagramLabels } = await import('../src/services/image/diagram.score.js');
 
 function image(width, height, background = [255,255,255,255]) {
   const data = Buffer.alloc(width * height * 4);
@@ -125,6 +125,15 @@ test('label-loss guard does not flag a label already carried in the stem', () =>
   const result=evaluateDiagramGateV2({rubric:perfectRubric,requiredLabels:['u=0'],ocrLabels:['u=0'],cleanedOcrLabels:[],stemText:'The initial speed is u = 0.',renderMode:'cleaned_crop'});
   assert.equal(result.labelLossFlags.length,0);
   assert.equal(result.approved,true);
+});
+
+
+test('required labels are deterministically extracted from angles, values and surface descriptors', () => {
+  const labels=deriveRequiredDiagramLabels('A smooth surface has u = 0 and angle ABC = 30°.');
+  assert.ok(labels.includes('∠ABC'));
+  assert.ok(labels.includes('u=0'));
+  assert.ok(labels.includes('30°'));
+  assert.ok(labels.includes('smooth'));
 });
 
 test.after(() => rmSync(tempDir,{recursive:true,force:true}));
