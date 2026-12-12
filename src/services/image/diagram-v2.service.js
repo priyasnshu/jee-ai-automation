@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
+import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { isDarkChalkboard, cleanChalkboardRgba, computeEdgeOverlapScore } from './chalkboard-clean.js';
 import { selectDiagramCandidateV2 } from './diagram.score.js';
@@ -54,15 +55,9 @@ function readPng(filePath) {
 }
 function requireBuffer(filePath) {
   // fs.readFile is synchronous here only for small, bounded image crops.
-  return fsSyncRead(filePath);
+  return readFileSync(filePath);
 }
-import { readFileSync as fsSyncRead } from 'node:fs';
 
-function writePng(filePath, rgba, width, height) {
-  const png = new PNG({ width, height });
-  png.data = Buffer.from(rgba);
-  fs.writeFile(filePath, PNG.sync.write(png));
-}
 function resizeNearest(source, width, height) {
   if (source.width === width && source.height === height) return source.data;
   const out = Buffer.alloc(width * height * 4);
@@ -93,7 +88,7 @@ async function renderSvg(svg, outputPath, width, height) {
  */
 export async function generateDiagramV2({
   sourcePdfPath, pageNumber = 1, figureRef, requiredLabels = [], ocrLabels = [],
-  cleanedOcrLabels, stemText = '', rubric = {}, svgMarkup, outputDir = 'storage/diagrams',
+  cleanedOcrLabels, svgOcrLabels = [], stemText = '', rubric = {}, svgMarkup, outputDir = 'storage/diagrams',
   threshold = 0.9, diagramId, db
 } = {}) {
   if (!Array.isArray(requiredLabels) || !Array.isArray(ocrLabels)) throw new TypeError('requiredLabels and ocrLabels must be arrays.');
@@ -101,12 +96,13 @@ export async function generateDiagramV2({
   const candidates = [];
   const safeId = String(diagramId ?? 'diagram-v2').replace(/[^a-zA-Z0-9_-]/g, '_');
   await fs.mkdir(outputDir, { recursive: true });
-  let cropPath = null, cleanedCropPath = null, edgeOverlapScore = null;
+  let cropPath = null, cleanedCropPath = null, edgeOverlapScore = null, cropReady = false;
   if (sourcePdfPath && box2d) {
     cropPath = path.join(outputDir, safeId + '.faithful.png');
     try {
       await renderPdfRegionCrop({ pdfPath: sourcePdfPath, pageNumber, box2d, outputPath: cropPath, dpi: DPI });
       const crop = readPng(cropPath);
+      cropReady = true;
       candidates.push({ renderMode: 'faithful_crop', filePath: cropPath, width: crop.width, height: crop.height, ocrLabels, rubric });
       if (isDarkChalkboard(crop.data, crop.width, crop.height)) {
         cleanedCropPath = path.join(outputDir, safeId + '.cleaned.png');
@@ -119,7 +115,7 @@ export async function generateDiagramV2({
     }
   }
   const firstPass = selectDiagramCandidateV2({ candidates, requiredLabels, stemText, rubric, threshold });
-  if (!firstPass.approved && svgMarkup && cropPath) {
+  if (!firstPass.approved && svgMarkup && cropReady && cropPath) {
     const comparisonPath = cleanedCropPath ?? cropPath;
     const source = readPng(comparisonPath);
     const svgPath = path.join(outputDir, safeId + '.redraw.png');
@@ -127,7 +123,7 @@ export async function generateDiagramV2({
       const rendered = readPng(svgPath);
       const aligned = resizeNearest(rendered, source.width, source.height);
       edgeOverlapScore = computeEdgeOverlapScore(source.data, aligned, source.width, source.height);
-      candidates.push({ renderMode: 'svg_redraw', filePath: svgPath, width: source.width, height: source.height, ocrLabels, edgeOverlapScore, rubric });
+      candidates.push({ renderMode: 'svg_redraw', filePath: svgPath, width: source.width, height: source.height, ocrLabels: svgOcrLabels, edgeOverlapScore, rubric });
     }
   }
   const selected = selectDiagramCandidateV2({ candidates, requiredLabels, stemText, rubric, threshold });
