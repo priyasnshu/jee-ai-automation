@@ -13,7 +13,7 @@ const schema = z.object({
  GEMINI_API_KEY: z.string().optional().default(''), GEMINI_API_KEYS: z.string().optional().default(''),
  GEMINI_MODEL: z.string().optional().default(''), GEMINI_MODEL_CHAIN: z.string().optional().default(''),
  GEMINI_VISION_MODEL: z.string().optional().default(''),
- AI_ENCRYPTION_SECRET: z.string().optional().default(''),
+ AI_ENCRYPTION_SECRET: z.string().optional().default(''), KEY_ENCRYPTION_SECRET: z.string().optional().default(''),
  AI_LIMITS_JSON: z.string().optional().default('{"default":{"rpm":5,"tpm":100000,"rpd":100}}'),
  AI_QUOTA_RESET_TZ: z.string().default('America/Los_Angeles'),
  SECONDARY_VERIFIER_PROVIDER: z.enum(['openai','gemini','none']).default('openai'),
@@ -62,6 +62,7 @@ if (!parsed.success) {
 }
 export const env = {
  ...parsed.data,
+ AI_ENCRYPTION_SECRET: parsed.data.AI_ENCRYPTION_SECRET || parsed.data.KEY_ENCRYPTION_SECRET,
  GEMINI_MODEL_CHAIN: [...new Set(parsed.data.GEMINI_MODEL_CHAIN.replaceAll(String.fromCharCode(10), ',').split(',').map(v => v.trim()).filter(Boolean))],
  AI_LIMITS: JSON.parse(parsed.data.AI_LIMITS_JSON)
 };
