@@ -1,5 +1,13 @@
-import { all, create } from 'mathjs';
-const math = create(all, { number: 'number', predictable: true });
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+let math;
+function getMath() {
+ if (!math) {
+  const { all, create } = require('mathjs');
+  math = create(all, { number: 'number', predictable: true });
+ }
+ return math;
+}
 function normalizeExpression(value) {
  let source=String(value??'').trim().replace(/\s+(?:J|W|N|Hz|C|V|Ohm|Ω|Pa|A|kg|m|s|mol|K)$/,'');
  if(!source)throw new TypeError('Expression must be non-empty.');
@@ -8,14 +16,14 @@ function normalizeExpression(value) {
  return source;
 }
 export function evaluateExpression(expression,scope={}) {
- const value=math.evaluate(normalizeExpression(expression),scope);
+ const value=getMath().evaluate(normalizeExpression(expression),scope);
  if(typeof value!=='number'||!Number.isFinite(value))throw new TypeError('Expression must evaluate to a finite scalar.');
  return value;
 }
 export function compareExpressions(left,right,{tolerance=1e-8,samples=[-3,-2,-1,.5,1,2,3,4,5]}={}) {
  if(left==null||right==null||!String(left).trim()||!String(right).trim())return {equivalent:false,method:'unavailable',reason:'missing_expression'};
  const a=normalizeExpression(left),b=normalizeExpression(right);
- try {const d=math.simplify('('+a+')-('+b+')');if(d.isConstantNode&&Math.abs(Number(d.evaluate()))<=tolerance)return {equivalent:true,method:'symbolic'};}catch{}
+ try {const d=getMath().simplify('('+a+')-('+b+')');if(d.isConstantNode&&Math.abs(Number(d.evaluate()))<=tolerance)return {equivalent:true,method:'symbolic'};}catch{}
  const symbols=[...new Set((a+' '+b).match(/[A-Za-z_]\w*/g)||[])].filter(x=>!['sqrt','sin','cos','tan','log','abs','pi','e'].includes(x));
  if(!symbols.length){try{const av=evaluateExpression(a),bv=evaluateExpression(b);return {equivalent:Math.abs(av-bv)<=tolerance*Math.max(1,Math.abs(av),Math.abs(bv)),method:'numeric',left:av,right:bv};}catch(error){return {equivalent:false,method:'invalid',reason:error.message};}}
  let compared=0;
