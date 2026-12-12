@@ -5,7 +5,7 @@ import path from 'node:path';
 process.env.AUTH_REQUIRED='false';process.env.NODE_ENV='test';process.env.DATABASE_URL=path.join(os.tmpdir(),'p3-v2-'+process.pid+'.sqlite');
 process.env.SESSION_SECRET='test-session-secret-at-least-32-characters-long';process.env.ADMIN_EMAIL='test@example.com';process.env.MOCK_EXTERNAL_SERVICES='true';
 const {box2dToPixels}=await import('../src/services/pdf/renderer.js');
-const {buildSlidingWindows,buildQuestionUnits,reconcilePageCensus,classifyPageHeuristic}=await import('../src/services/pdf/extraction-v2.service.js');
+const {buildSlidingWindows,buildQuestionUnits,reconcilePageCensus,classifyPageHeuristic,reconcileWithTargetedRetry}=await import('../src/services/pdf/extraction-v2.service.js');
 const {dedupeQuestionsV2}=await import('../src/services/questions/dedupe-v2.js');
 test('box2d normalized conversion and clamping',()=>{
  assert.deepEqual(box2dToPixels({box2d:[100,200,500,800],width:1000,height:500}),{x:200,y:50,width:600,height:200});
@@ -35,7 +35,6 @@ test('Stage C schema preserves teacher answer, solved fallback, Hinglish and rec
  const reconstructed=ExtractionV2QuestionSchema.parse({...base,reconstructed_stem:'Reconstructed stem',flags:['reconstructed_stem']});assert.ok(reconstructed.flags.includes('reconstructed_stem'));
 });
 test('Stage D invokes targeted reconciliation callback on mismatch',async()=>{
- const {reconcileWithTargetedRetry}=await import('../src/services/pdf/extraction-v2.service.js');
  let calls=0;const result=await reconcileWithTargetedRetry({items:[{question_number:'1',first_eight_words:'Find force now',option_count:4,mentions_figure:false}]},[],1,async()=>{calls++;return {questions:[]};});
  assert.equal(calls,1);assert.equal(result.ok,false);
 });

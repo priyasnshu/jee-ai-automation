@@ -15,3 +15,4 @@ ALTER TABLE questions ADD COLUMN variant_group_id TEXT;
 ALTER TABLE questions ADD COLUMN supersedes_question_id TEXT;
 CREATE INDEX IF NOT EXISTS idx_questions_variant_group ON questions(variant_group_id);
 CREATE INDEX IF NOT EXISTS idx_pdf_pages_class ON pdf_pages(file_id,page_class,page_number);
+ALTER TABLE questions ADD COLUMN teacher_markings_json TEXT;

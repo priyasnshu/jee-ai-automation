@@ -31,16 +31,9 @@ export function buildQuestionUnits(windows){
  }return out;
 }
 export async function reconcileWithTargetedRetry(census,questions,pageNumber,reextract=async()=>null,context={}){
- const found=census?.items??[],extracted=(questions??[]).filter(q=>(q.source?.pages??[]).includes(pageNumber)),issues=[];
- const stems=extracted.map(q=>firstWords(q.statement_plain));
- for(const item of found)if(!stems.some(s=>s===firstWords(item.first_eight_words)||s.includes(firstWords(item.first_eight_words))))issues.push({type:'missed_question',page:pageNumber,stem:item.first_eight_words});
- for(const q of extracted){
-  if(q.type==='single_mcq'&&q.options.length!==4)issues.push({type:'option_count',page:pageNumber,expected:4,actual:q.options.length,stem:firstWords(q.statement_plain)});
-  if(/as shown in (the )?figure/i.test(q.statement_plain)&&!q.figure_refs.some(f=>f.page===pageNumber))issues.push({type:'missing_figure_ref',page:pageNumber,stem:firstWords(q.statement_plain)});
- }
- const nums=found.map(x=>Number(x.question_number)).filter(Number.isFinite).sort((a,b)=>a-b);
- for(let i=1;i<nums.length;i++)if(nums[i]>nums[i-1]+1)issues.push({type:'numbering_gap',page:pageNumber,after:nums[i-1],before:nums[i]});
- return {ok:issues.length===0,issues,censusCount:found.length,extractedCount:extracted.length};
+ let audit=reconcilePageCensus(census,questions,pageNumber);
+ if(!audit.ok){const retry=await reextract({...context,pageNumber,issues:audit.issues,dpi:Math.max(300,context.dpi??300)});if(retry?.questions){const retained=questions.filter(q=>!(q.source?.pages??[]).includes(pageNumber));questions=[...retained,...retry.questions];audit=reconcilePageCensus(census,questions,pageNumber);}}
+ return {...audit,questions};
 }
 export function reconcilePageCensus(census,questions,pageNumber){
  const found=census?.items??[],extracted=(questions??[]).filter(q=>(q.source?.pages??[]).includes(pageNumber)),issues=[];
@@ -95,9 +88,9 @@ export async function runExtractionV2({pages,fileName='source.pdf',model=env.GEM
   if(env.MOCK_EXTERNAL_SERVICES)census=mockCensus(page);
   else{const p=await loadPrompt('page-census.txt'),schema={type:'object',properties:{items:{type:'array',items:{type:'object',properties:{question_number:{type:['string','null']},first_eight_words:{type:'string'},option_count:{type:'integer'},mentions_figure:{type:'boolean'}},required:['question_number','first_eight_words','option_count','mentions_figure']}},notes:{type:'string'}},required:['items','notes']};census=await ask(page,p+'\nPAGE '+page.pageNumber+'\n'+textOf(page),schema,model);}
   if(!Array.isArray(census.items))throw new Error('V2_CENSUS_SCHEMA_INVALID');
-  let audit=reconcilePageCensus(census,questions,page.pageNumber);
-  if(!audit.ok){const retry=await reextract({page,dpi:Math.max(300,dpi),issues:audit.issues,model});if(retry?.questions){questions=questions.filter(q=>!(q.source?.pages??[]).includes(page.pageNumber));questions.push(...retry.questions);}audit=reconcilePageCensus(census,questions,page.pageNumber);}
-  if(!audit.ok)unresolved.push(...audit.issues);censuses.push({pageNumber:page.pageNumber,...audit});
+  const checked=await reconcileWithTargetedRetry(census,questions,page.pageNumber,reextract,{page,dpi,model});
+  questions=checked.questions;
+  if(!checked.ok)unresolved.push(...checked.issues);censuses.push({pageNumber:page.pageNumber,ok:checked.ok,issues:checked.issues,censusCount:checked.censusCount,extractedCount:checked.extractedCount});
  }
  return {classifications,windows:windows.map(w=>({centerPage:w.centerPage,pages:w.pages.map(p=>p.pageNumber)})),units:units.map(u=>u.pageNumbers),questions,censuses,unresolved};
 }

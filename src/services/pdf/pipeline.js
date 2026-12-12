@@ -15,6 +15,7 @@ import { internalId } from '../../utils/ids.js';
 import { AllKeysExhaustedError, getAiQuotaSnapshot } from '../ai/key-pool.service.js';
 import { computePageBatchHash, runIdempotentUnit } from './checkpoint.service.js';
 import { runExtractionV2 } from './extraction-v2.service.js';
+import { dedupeQuestionsV2 } from '../questions/dedupe-v2.js';
 
 const STEP_COUNT = 13;
 function absoluteFilePath(row) { return path.resolve(process.cwd(), row.relative_path); }
@@ -126,7 +127,13 @@ async function processPdfQuestionsExecutionInternal({executionId}){
       const v2Model=env.MOCK_EXTERNAL_SERVICES?'mock':(env.GEMINI_VISION_MODEL||model);
       const v2Hash=await computePageBatchHash(item.pages,{promptVersion:v2Prompt,model:v2Model});
       const v2Unit=await runIdempotentUnit({executionId,fileId:item.file.id,pageBatchKey:'v2-all-pages',stage:'extraction_v2',promptVersion:v2Prompt,model:v2Model,cacheKey:v2Hash,
-        execute:async()=>{const parsed=await runExtractionV2({pages:item.pages,fileName:item.file.original_name,model:v2Model});return {raw:parsed,parsed};}});
+        execute:async()=>{const parsed=await runExtractionV2({pages:item.pages,fileName:item.file.original_name,model:v2Model,reextract:async({page,dpi:retryDpi})=>{
+          const retryDir=path.resolve(process.cwd(),'storage/page-renders',item.file.id,'reconcile');
+          const rendered=await renderPdfPagesToImages({pdfPath:item.file.absolute_path,outputDir:retryDir,startPage:page.pageNumber,pageCount:1,dpi:Math.max(300,retryDpi)});
+          const retryPage={...page,imagePath:rendered[0].imagePath};
+          const retry=await runExtractionV2({pages:[retryPage],fileName:item.file.original_name,model:v2Model,dpi:Math.max(300,retryDpi),reextract:async()=>null});
+          return {questions:retry.questions};
+        }});return {raw:parsed,parsed};}});
       state.v2=v2Unit.parsed;
       const updateClass=db.prepare('UPDATE pdf_pages SET page_class=? WHERE file_id=? AND page_number=?');
       for(const page of state.v2.classifications??[])updateClass.run(page.page_class,item.file.id,page.pageNumber);
@@ -161,11 +168,13 @@ async function processPdfQuestionsExecutionInternal({executionId}){
     }catch(error){await isolateAiFailure(state,'reconciliation',error);}}
     if(!aggregate.canonical.length)throw new Error('NO_QUESTIONS_FOUND_IN_SUCCESSFUL_PDFS');
     const persisted=await persistCanonicalQuestions({executionId,questions:aggregate.canonical,topic:execution.topic,chapter:execution.chapter,requestedCount:execution.requested_count});
-    const enriched=db.prepare(`UPDATE questions SET statement_latex=?,statement_plain=?,figure_refs_json=?,teacher_answer=?,teacher_solution_latex=?,solved_answer=?,answer_source=?,per_field_confidence_json=?,flags_json=?,reconstructed_stem=?,hinglish_original=?,english_translation=? WHERE id=?`);
-    for(const state of batchState){for(const q of state.v2?.questions??[]){
+    const enriched=db.prepare(`UPDATE questions SET statement_latex=?,statement_plain=?,figure_refs_json=?,teacher_answer=?,teacher_solution_latex=?,solved_answer=?,answer_source=?,per_field_confidence_json=?,flags_json=?,reconstructed_stem=?,hinglish_original=?,english_translation=?,teacher_markings_json=?,variant_group_id=?,supersedes_question_id=? WHERE id=?`);
+    for(const state of batchState){
+      const variants=dedupeQuestionsV2(state.v2?.questions??[]);
+      for(const q of variants){
       const pageStart=Math.min(...q.source.pages),pageEnd=Math.max(...q.source.pages);
       const match=db.prepare('SELECT id FROM questions WHERE execution_id=? AND source_file_id=? AND ((question_number IS NOT NULL AND question_number=?) OR (source_page_start<=? AND source_page_end>=?)) ORDER BY CASE WHEN question_number=? THEN 0 ELSE 1 END LIMIT 1').get(executionId,state.file.id,q.external_number,pageStart,pageStart,q.external_number);
-      if(match)enriched.run(q.statement_latex,q.statement_plain,json(q.figure_refs),q.teacher_answer,q.teacher_solution_latex,q.solved_answer,q.answer_source,json(q.per_field_confidence),json(q.flags),q.reconstructed_stem,q.hinglish_original,q.english_translation,match.id);
+      if(match)enriched.run(q.statement_latex,q.statement_plain,json(q.figure_refs),q.teacher_answer,q.teacher_solution_latex,q.solved_answer,q.answer_source,json(q.per_field_confidence),json(q.flags),q.reconstructed_stem,q.hinglish_original,q.english_translation,json(q.teacher_markings),q.variant_group_id,q.supersedes_question_id,match.id);
     }
       for(const issue of state.v2?.unresolved??[]){
         recordEvent(executionId,'pdf.extraction_v2_census_mismatch',{fileId:state.file.id,...issue});
