@@ -136,4 +136,10 @@ test('required labels are deterministically extracted from angles, values and su
   assert.ok(labels.includes('smooth'));
 });
 
-test.after(() => rmSync(tempDir,{recursive:true,force:true}));
+
+test('computed diagram gate hard-fails an incorrect numeric value', () => {
+  const result=evaluateDiagramGateV2({rubric:perfectRubric,requiredLabels:['30°'],ocrLabels:['40°'],renderMode:'faithful_crop'});
+  assert.equal(result.approved,false);
+  assert.ok(result.hardFailures.some(x=>x.rule_id==='wrong_angle_or_value'));
+});
+\ntest.after(() => rmSync(tempDir,{recursive:true,force:true}));
