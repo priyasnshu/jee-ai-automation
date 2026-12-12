@@ -40,6 +40,11 @@ export async function health(_req, res) {
   const google = { status: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? 'configured' : 'not_configured', ok: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) };
   const telegram = { status: env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHANNEL_ID ? 'configured' : 'not_configured', ok: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHANNEL_ID) };
   const worker = checkWorker();
+  const memoryUsage = process.memoryUsage();
+  const memory = {
+    rssMb: Math.round(memoryUsage.rss / 1024 / 1024 * 10) / 10,
+    heapUsedMb: Math.round(memoryUsage.heapUsed / 1024 / 1024 * 10) / 10
+  };
   const ok = db.ok && redisStatus.ok && worker.ok;
-  res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'degraded', environment: env.NODE_ENV, database: db, redis: redisStatus, gemini, telegram, google, worker });
+  res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'degraded', environment: env.NODE_ENV, database: db, redis: redisStatus, gemini, telegram, google, worker, memory });
 }
