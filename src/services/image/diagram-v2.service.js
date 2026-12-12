@@ -66,10 +66,10 @@ export function extractSvgTextLabels(svgMarkup) {
   const decode = value => value
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
-  return [...safe.matchAll(/<text\\b[^>]*>([\\s\\S]*?)<\\/text>/gi)]
-    .map(match => decode(match[1].replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim()))
+  return [...safe.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/gi)]
+    .map(match => decode(match[1].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()))
     .filter(Boolean);
 }
 
