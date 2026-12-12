@@ -164,3 +164,26 @@ test('Phase 8 responsive rules cover Home, Create, Runs, Run detail, and Setting
   assert.match(css, /@media\s*\(max-width:\s*380px\)[\s\S]*?\.topbar/);
   assert.match(css, /@media\s*\(min-width:\s*1024px\)[\s\S]*?\.run-sticky-bar\s*\{\s*left:\s*240px/);
 });
+
+
+test('Render starts the API and embedded automation worker in one memory-capped Node process', () => {
+  const server = fs.readFileSync('src/server.js', 'utf8');
+  const start = fs.readFileSync('scripts/render-start.sh', 'utf8');
+
+  assert.match(server, /process\\.env\\.EMBEDDED_WORKER\\s*===\\s*['"]true['"]/);
+  assert.match(server, /runMigrations\\(\\)/);
+  assert.match(server, /await import\\(['"]\\.\\/workers\\/automation\\.worker\\.js['"]\\)/);
+  assert.match(server, /await import\\(['"]\\.\\/queues\\/queues\\.js['"]\\)/);
+  assert.ok(
+    server.indexOf("await import('./workers/automation.worker.js')") < server.indexOf('server.listen('),
+    'embedded worker must initialize before the HTTP server starts listening'
+  );
+  assert.match(server, /await closeAutomationWorker\\(\\)/);
+  assert.match(server, /await closeQueues\\(\\)/);
+
+  assert.match(start, /npm run migrate/);
+  assert.match(start, /npm run seed/);
+  assert.match(start, /exec env EMBEDDED_WORKER=true NODE_OPTIONS="--max-old-space-size=320" node src\\/server\\.js/);
+  assert.doesNotMatch(start, /node src\\/worker\\.js\\s*&/);
+  assert.doesNotMatch(start, /node src\\/server\\.js\\s*&/);
+});
