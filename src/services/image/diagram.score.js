@@ -64,17 +64,14 @@ export function evaluateDiagramGateV2({
   const hardFailures = [];
   const labelLossFlags = [];
   const outputOcrLabels = renderMode === 'cleaned_crop' && Array.isArray(cleanedOcrLabels) ? cleanedOcrLabels : ocrLabels;
+  const wrongValues = requiredLabels.filter(label => hasAngleOrValueConflict(label, outputOcrLabels));
+  for (const label of wrongValues) hardFailures.push({ rule_id: 'wrong_angle_or_value', label: String(label), severity: 'critical' });
   const missing = requiredLabels.filter(label =>
     !labelPresent(label, outputOcrLabels) &&
+    !wrongValues.includes(label) &&
     !(renderMode === 'cleaned_crop' && normalizeDiagramLabel(stemText).includes(normalizeDiagramLabel(label)))
   );
-  for (const label of missing) {
-    hardFailures.push({
-      rule_id: hasAngleOrValueConflict(label, outputOcrLabels) ? 'wrong_angle_or_value' : 'missing_required_label',
-      label: String(label),
-      severity: 'critical'
-    });
-  }
+  for (const label of missing) hardFailures.push({ rule_id: 'missing_required_label', label: String(label), severity: 'critical' });
   if (renderMode === 'cleaned_crop' && !Array.isArray(cleanedOcrLabels)) {
     hardFailures.push({ rule_id: 'cleaned_crop_ocr_unavailable', severity: 'critical' });
   }
