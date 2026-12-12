@@ -64,7 +64,10 @@ export function evaluateDiagramGateV2({
   const hardFailures = [];
   const labelLossFlags = [];
   const outputOcrLabels = renderMode === 'cleaned_crop' && Array.isArray(cleanedOcrLabels) ? cleanedOcrLabels : ocrLabels;
-  const missing = requiredLabels.filter(label => !labelPresent(label, outputOcrLabels));
+  const missing = requiredLabels.filter(label =>
+    !labelPresent(label, outputOcrLabels) &&
+    !(renderMode === 'cleaned_crop' && normalizeDiagramLabel(stemText).includes(normalizeDiagramLabel(label)))
+  );
   for (const label of missing) {
     hardFailures.push({
       rule_id: hasAngleOrValueConflict(label, outputOcrLabels) ? 'wrong_angle_or_value' : 'missing_required_label',
