@@ -12,7 +12,8 @@ import { auditCompiledPdf } from './auditor.js';
 import { updateExecutionStatus, updateExecutionProgress, createStep, updateStep, logExecution } from '../execution.service.js';
 import { safeJsonParse, json } from '../../utils/json.js';
 import { internalId } from '../../utils/ids.js';
-import { AllKeysExhaustedError } from '../ai/key-pool.service.js';
+import { AllKeysExhaustedError, getAiQuotaSnapshot } from '../ai/key-pool.service.js';
+import { computePageBatchHash, runIdempotentUnit } from './checkpoint.service.js';
 
 const STEP_COUNT = 13;
 function absoluteFilePath(row) { return path.resolve(process.cwd(), row.relative_path); }
@@ -35,8 +36,11 @@ async function runStep(executionId, order, service, action, fn) {
   } catch (error) { updateStep(stepId, 'failed', {}, error.message); throw error; }
 }
 function persistCandidates(executionId, file, passNumber, batchKey, items) {
-  const insert = getDb().prepare(`INSERT INTO question_candidates (id,execution_id,file_id,pass_number,batch_key,external_number,page_start,page_end,question_text,options_json,answer,needs_diagram_hint,issues_json,confidence,source_model) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
-  for (const q of items) insert.run(internalId('cand'),executionId,file.id,passNumber,batchKey,q.external_number,q.page_start,q.page_end,q.question_text,json(q.options),q.answer,q.needs_diagram_hint?1:0,json(q.issues),q.confidence,env.MOCK_EXTERNAL_SERVICES?'mock':env.GEMINI_MODEL||null);
+  const insert = getDb().prepare(`INSERT INTO question_candidates (id,execution_id,file_id,pass_number,batch_key,external_number,page_start,page_end,question_text,options_json,answer,needs_diagram_hint,issues_json,confidence,source_model)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (
+      SELECT 1 FROM question_candidates WHERE execution_id=? AND file_id=? AND pass_number=? AND batch_key=? AND question_text=?
+    )`);
+  for (const q of items) insert.run(internalId('cand'),executionId,file.id,passNumber,batchKey,q.external_number,q.page_start,q.page_end,q.question_text,json(q.options),q.answer,q.needs_diagram_hint?1:0,json(q.issues),q.confidence,env.MOCK_EXTERNAL_SERVICES?'mock':env.GEMINI_MODEL||null,executionId,file.id,passNumber,batchKey,q.question_text);
 }
 function extractionBatches(pages) {
   const textPages=pages.filter(page=>String(page.text??'').trim());
@@ -94,6 +98,18 @@ async function processPdfQuestionsExecutionInternal({executionId}){
   });
 
   const batchState=[];const aggregate={pass1:[],pass2:[],canonical:[]};
+  const model=env.MOCK_EXTERNAL_SERVICES?'mock':(env.GEMINI_MODEL||env.GEMINI_VISION_MODEL||'gemini-default');
+  const pace=async()=>{if(!execution.slow_mode)return;const quota=getAiQuotaSnapshot(model);const perMinute=Math.max(1,quota.healthyKeys*quota.requestsPerMinutePerKey);await new Promise(resolve=>setTimeout(resolve,Math.ceil(60000/perMinute)));};
+  const runPassUnit=async({state,pages,index,passNumber})=>{
+    const promptVersion=passNumber===1?'pdf-extraction-v1':'pdf-verification-v1';
+    const contentHash=await computePageBatchHash(pages,{promptVersion,model});
+    const stage=passNumber===1?'pass_1':'pass_2';
+    const cacheKey=await computePageBatchHash(pages,{promptVersion:promptVersion+'|'+stage,model});
+    const output=await runIdempotentUnit({executionId,fileId:state.file.id,pageBatchKey:`batch-${index+1}-${contentHash.slice(0,16)}`,stage,promptVersion,model,cacheKey,
+      execute:async()=>{await pace();const parsed=await extractPass(pages,passNumber,state.file.original_name);return {raw:parsed,parsed};},
+      persist:parsed=>persistCandidates(executionId,state.file,passNumber,`batch-${index+1}`,parsed)});
+    return output.parsed;
+  };
   const isolateAiFailure=async(state,stage,error)=>{
     state.failed=true;await markFileFailure(state.file,error,stage);
     recordEvent(executionId,'pdf.file_failed',{fileId:state.file.id,name:state.file.original_name,error:error.message,stage});
@@ -103,8 +119,7 @@ async function processPdfQuestionsExecutionInternal({executionId}){
       const state={file:item.file,batches:extractionBatches(item.pages),pass1:[],pass2:[],canonical:[],failed:false};
       batchState.push(state);
       try{for(let i=0;i<state.batches.length;i++){
-        const pass1=await extractPass(state.batches[i],1,item.file.original_name);state.pass1.push(pass1);aggregate.pass1.push(...pass1);
-        persistCandidates(executionId,item.file,1,`batch-${i+1}`,pass1);
+        const pass1=await runPassUnit({state,pages:state.batches[i],index:i,passNumber:1});state.pass1.push(pass1);aggregate.pass1.push(...pass1);
       }}catch(error){await isolateAiFailure(state,'gemini_pass_1',error);}
     }
     return {metadata:{candidateCount:aggregate.pass1.length,batches:batchState.reduce((n,state)=>n+state.batches.length,0),failedFiles:batchState.filter(state=>state.failed).length}};
@@ -112,8 +127,7 @@ async function processPdfQuestionsExecutionInternal({executionId}){
   await runStep(executionId,5,'ai','pass_2_independent_verification',async()=>{
     for(const state of batchState){if(state.failed)continue;try{
       for(let i=0;i<state.batches.length;i++){
-        const pass2=await extractPass(state.batches[i],2,state.file.original_name);state.pass2.push(pass2);aggregate.pass2.push(...pass2);
-        persistCandidates(executionId,state.file,2,`batch-${i+1}`,pass2);
+        const pass2=await runPassUnit({state,pages:state.batches[i],index:i,passNumber:2});state.pass2.push(pass2);aggregate.pass2.push(...pass2);
         if(state.batches[i].every(page=>page.imagePath))db.prepare(`UPDATE pdf_pages SET vision_status='verified' WHERE file_id=? AND page_number IN (${state.batches[i].map(()=>'?').join(',')})`).run(state.file.id,...state.batches[i].map(page=>page.pageNumber));
       }
     }catch(error){await isolateAiFailure(state,'independent_verification',error);}}
@@ -122,7 +136,12 @@ async function processPdfQuestionsExecutionInternal({executionId}){
   await runStep(executionId,6,'ai','reconciliation_and_persistence',async()=>{
     for(const state of batchState){if(state.failed)continue;try{
       for(let i=0;i<state.batches.length;i++){
-        const reconciliation=await reconcileChunk(state.batches[i],state.pass1[i]??[],state.pass2[i]??[],state.file.original_name);
+        const pages=state.batches[i],promptVersion='pdf-reconciliation-v1';
+        const contentHash=await computePageBatchHash(pages,{promptVersion,model});
+        const cacheKey=await computePageBatchHash(pages,{promptVersion:promptVersion+'|reconciliation',model});
+        const unit=await runIdempotentUnit({executionId,fileId:state.file.id,pageBatchKey:`batch-${i+1}-${contentHash.slice(0,16)}`,stage:'reconciliation',promptVersion,model,cacheKey,
+          execute:async()=>{await pace();const parsed=await reconcileChunk(pages,state.pass1[i]??[],state.pass2[i]??[],state.file.original_name);return {raw:parsed,parsed};}});
+        const reconciliation=unit.parsed;
         const canonical=reconciliation.questions.map(q=>({...q,fileId:state.file.id,fileName:state.file.original_name,batchKey:`batch-${i+1}`,reconciliation:reconciliation.decisions}));
         state.canonical.push(canonical);aggregate.canonical.push(...canonical);
         recordEvent(executionId,'pdf.reconciliation_batch',{fileId:state.file.id,batch:i+1,pass1Count:state.pass1[i]?.length??0,pass2Count:state.pass2[i]?.length??0,canonicalCount:canonical.length,decisions:reconciliation.decisions});
