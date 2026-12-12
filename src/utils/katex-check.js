@@ -1,4 +1,10 @@
-import katex from 'katex';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+let katex;
+function getKatex() {
+  if (!katex) katex = require('katex');
+  return katex;
+}
 function fragments(value){
  const text=String(value??''),out=[],patterns=[/\$\$([\s\S]*?)\$\$/g,/\\\[([\s\S]*?)\\\]/g,/\\\(([\s\S]*?)\\\)/g,/(?<!\\)\$([^$\n]+)\$/g];
  for(const p of patterns)for(const m of text.matchAll(p))out.push(m[1].trim());
@@ -16,7 +22,7 @@ function repair(source){
 export function validateLatexFragment(fragment,{maxRepairPasses=2}={}){
  const original=String(fragment??'').trim();if(!original)return {valid:true,original,repaired:original,repairs:0};
  let candidate=original,error=null;const limit=Math.min(2,Math.max(0,maxRepairPasses));
- for(let pass=0;pass<=limit;pass++){try{katex.renderToString(candidate,{throwOnError:true,strict:'error',trust:false});return {valid:true,original,repaired:candidate,repairs:pass,changed:candidate!==original};}catch(e){error=e;if(pass===limit)break;const next=repair(candidate);if(next===candidate)break;candidate=next;}}
+ for(let pass=0;pass<=limit;pass++){try{getKatex().renderToString(candidate,{throwOnError:true,strict:'error',trust:false});return {valid:true,original,repaired:candidate,repairs:pass,changed:candidate!==original};}catch(e){error=e;if(pass===limit)break;const next=repair(candidate);if(next===candidate)break;candidate=next;}}
  return {valid:false,original,repaired:candidate,repairs:limit,error:error?.message||'invalid_latex',flag:'invalid_latex'};
 }
 export function validateLatexFields(fields={}){
