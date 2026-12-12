@@ -134,8 +134,9 @@ test('quota reset formatter is cached and repeated health probes have bounded RS
     assert.ok(formatterConstructions <= 1, 'health must reuse the configured timezone formatter or construct it only once');
 
     const otherTimezone = 'Pacific/Chatham';
+    const constructionsBeforeOtherTimezone = formatterConstructions;
     nextQuotaReset(new Date(), otherTimezone);
-    assert.equal(formatterConstructions, (formatterConstructions > 0 ? 1 : 0) + 1, 'a new timezone creates exactly one cached formatter');
+    assert.equal(formatterConstructions, constructionsBeforeOtherTimezone + 1, 'a new timezone creates exactly one cached formatter');
 
     const constructionsAfterWarmup = formatterConstructions;
     const rssBeforeRepeatedCalls = process.memoryUsage().rss;
