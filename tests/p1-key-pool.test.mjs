@@ -216,3 +216,34 @@ test('all keys exhausted produces a typed resumeAt and persists paused_quota exe
   assert.equal(persisted.resume_at,exhausted.resumeAt);
   assert.ok(getDb().prepare('SELECT id FROM ai_keys WHERE id=?').get(key.id));
 });
+
+
+test('short RPM cooldown waits once and retries the model loop while daily quota remains', async () => {
+  resetKeys();
+  const keys = addKeys(2);
+  const { env } = await import('../src/config/env.js');
+  const originalLimits = env.AI_LIMITS;
+  env.AI_LIMITS = { default: { rpm: 1, tpm: 1_000_000, rpd: 1_000 } };
+  const windowStart = new Date(Date.now() - 30_000).toISOString();
+  getDb().prepare('UPDATE ai_keys SET rpm_used=1,rpm_window_start=?').run(windowStart);
+  const waits = [];
+  let requests = 0;
+  try {
+    const result = await runWithKeyPool({
+      models: ['model-primary'],
+      request: async () => { requests += 1; return { ok: true }; },
+      wait: async ms => {
+        waits.push(ms);
+        // Simulate the minute window expiring without sleeping in the test.
+        getDb().prepare('UPDATE ai_keys SET rpm_used=0,rpm_window_start=?').run(new Date().toISOString());
+      }
+    });
+    assert.deepEqual(result, { ok: true });
+    assert.equal(waits.length, 1);
+    assert.ok(waits[0] > 0 && waits[0] <= 65_250);
+    assert.equal(requests, 1);
+    assert.equal(getDb().prepare('SELECT COUNT(*) AS n FROM ai_keys WHERE id IN (?,?)').get(keys[0].id, keys[1].id).n, 2);
+  } finally {
+    env.AI_LIMITS = originalLimits;
+  }
+});

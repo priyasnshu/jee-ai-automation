@@ -207,40 +207,57 @@ export async function runWithKeyPool({ models, request, maxSameKeyRetries = 3, t
   const modelChain = [...new Set((models ?? []).filter(Boolean))];
   if (!modelChain.length) throw new Error('No Gemini model configured. Set GEMINI_MODEL or GEMINI_MODEL_CHAIN.');
   let lastError;
-  for (const model of modelChain) {
-    const attempted = new Set();
-    while (true) {
-      if (globalOpenUntil > Date.now()) throw new AllKeysExhaustedError(globalOpenUntil,{ circuit:'global', model });
-      const candidates = availableKeys(model).filter(row => !attempted.has(row.id));
-      if (!candidates.length) break;
-      const keyRow = candidates[0]; attempted.add(keyRow.id);
-      const key = decryptSecret(keyRow);
-      registerSecretForRedaction(key);
-      for (let attempt=0; attempt<maxSameKeyRetries; attempt+=1) {
-        reserveKey(keyRow);
-        let timer;
-        try {
-          const timeout = new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(new Error(`Gemini request timed out after ${timeoutMs}ms.`),{code:'ETIMEDOUT'})),timeoutMs);});
-          const result = await Promise.race([request({key,model,attempt}),timeout]);
-          clearTimeout(timer); markSuccess(keyRow.id); return result;
-        } catch (error) {
-          clearTimeout(timer); lastError = error;
-          const classification = classifyGeminiError(error);
-          if (classification === 'invalid_key') { disableKey(keyRow.id); break; }
-          if (classification === 'quota_minute') { markFailure(keyRow.id,classification,parseRetryDelay(error,60_000)); break; }
-          if (classification === 'quota_day') { markFailure(keyRow.id,classification,nextQuotaReset().getTime()-Date.now()); break; }
-          if (classification === 'transient') {
-            markFailure(keyRow.id,classification);
-            if (attempt + 1 < maxSameKeyRetries) await wait(fullJitterDelay(attempt,1000,60_000,random));
-            continue;
+  let shortRpmWaits = 0;
+
+  // A minute-window RPM reset is recoverable within the current batch. Daily
+  // quota exhaustion and long cooldowns remain job-level pause conditions.
+  while (true) {
+    for (const model of modelChain) {
+      const attempted = new Set();
+      while (true) {
+        if (globalOpenUntil > Date.now()) throw new AllKeysExhaustedError(globalOpenUntil,{ circuit:'global', model });
+        const candidates = availableKeys(model).filter(row => !attempted.has(row.id));
+        if (!candidates.length) break;
+        const keyRow = candidates[0]; attempted.add(keyRow.id);
+        const key = decryptSecret(keyRow);
+        registerSecretForRedaction(key);
+        for (let attempt=0; attempt<maxSameKeyRetries; attempt+=1) {
+          reserveKey(keyRow);
+          let timer;
+          try {
+            const timeout = new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(new Error(`Gemini request timed out after ${timeoutMs}ms.`),{code:'ETIMEDOUT'})),timeoutMs);});
+            const result = await Promise.race([request({key,model,attempt}),timeout]);
+            clearTimeout(timer); markSuccess(keyRow.id); return result;
+          } catch (error) {
+            clearTimeout(timer); lastError = error;
+            const classification = classifyGeminiError(error);
+            if (classification === 'invalid_key') { disableKey(keyRow.id); break; }
+            if (classification === 'quota_minute') { markFailure(keyRow.id,classification,parseRetryDelay(error,60_000)); break; }
+            if (classification === 'quota_day') { markFailure(keyRow.id,classification,nextQuotaReset().getTime()-Date.now()); break; }
+            if (classification === 'transient') {
+              markFailure(keyRow.id,classification);
+              if (attempt + 1 < maxSameKeyRetries) await wait(fullJitterDelay(attempt,1000,60_000,random));
+              continue;
+            }
+            if (classification === 'safety' || classification === 'malformed_json') throw error;
+            throw error;
           }
-          if (classification === 'safety' || classification === 'malformed_json') throw error;
-          throw error;
         }
       }
     }
+
+    const resumeAt = computeResumeAt(modelChain.at(-1));
+    const waitMs = resumeAt - Date.now();
+    const hasRemainingDailyQuota = rows().some(row => row.status !== 'disabled' &&
+      (row.rpd_day_bucket !== dayBucket() || Number(row.rpd_used || 0) < limitsFor(modelChain.at(-1)).rpd));
+    if (waitMs > 0 && waitMs <= 65_000 && hasRemainingDailyQuota && shortRpmWaits < 2) {
+      shortRpmWaits += 1;
+      await wait(waitMs + 250);
+      continue;
+    }
+    throw new AllKeysExhaustedError(resumeAt,{ modelChain, lastErrorClass:lastError ? classifyGeminiError(lastError) : null,
+      shortRpmWaits });
   }
-  throw new AllKeysExhaustedError(computeResumeAt(modelChain.at(-1)),{ modelChain, lastErrorClass:lastError ? classifyGeminiError(lastError) : null });
 }
 export async function testAiKey(id, model) {
   const row = getDb().prepare('SELECT * FROM ai_keys WHERE id=?').get(id);

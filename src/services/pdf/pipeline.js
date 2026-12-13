@@ -21,6 +21,11 @@ import { verifyQuestion, applyVerificationResult } from '../questions/verificati
 import { dedupeQuestionsV2 } from '../questions/dedupe-v2.js';
 import { runReleaseLoop, computeReleaseMetrics } from './release-controller.service.js';
 
+/** Preserve quota exhaustion as a job-level pause signal, never a per-file failure. */
+export function rethrowQuotaExhaustion(error) {
+  if (error instanceof AllKeysExhaustedError || error?.code === 'AI_KEYS_EXHAUSTED') throw error;
+}
+
 const STEP_COUNT = 13;
 function absoluteFilePath(row) { return path.resolve(process.cwd(), row.relative_path); }
 function ensureExecutionRunning(executionId) {
@@ -119,6 +124,7 @@ async function processPdfQuestionsExecutionInternal({executionId}){
     return output.parsed;
   };
   const isolateAiFailure=async(state,stage,error)=>{
+    rethrowQuotaExhaustion(error);
     state.failed=true;await markFileFailure(state.file,error,stage);
     recordEvent(executionId,'pdf.file_failed',{fileId:state.file.id,name:state.file.original_name,error:error.message,stage});
   };
