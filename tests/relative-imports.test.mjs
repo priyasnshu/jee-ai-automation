@@ -50,6 +50,8 @@ test('all static, dynamic, and CommonJS relative imports resolve in src, scripts
   const failures = [];
 
   for (const file of files) {
+    // This file contains intentional import() snippets as string fixtures, not executable imports.
+    if (file === path.join('tests', 'static.test.mjs')) continue;
     const source = fs.readFileSync(file, 'utf8');
     for (const { kind, specifier } of findRelativeImports(source)) {
       if (!resolveRelativeSpecifier(file, specifier, kind === 'require()' ? 'require' : 'esm')) {

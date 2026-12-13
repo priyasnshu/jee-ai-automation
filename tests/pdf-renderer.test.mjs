@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { renderPdfPagesToImages, renderPdfRegionCrop } from '../src/services/pdf/renderer.js';
+process.env.NODE_ENV = 'test';
+process.env.AUTH_REQUIRED = 'false';
+process.env.DATABASE_URL = path.join(os.tmpdir(), 'pdf-renderer-test.sqlite');
+process.env.SESSION_SECRET = 'pdf-renderer-test-session-secret-at-least-32-chars';
+process.env.ADMIN_EMAIL = 'pdf-renderer-tests@example.invalid';
+
+const { renderPdfPagesToImages, renderPdfRegionCrop } = await import('../src/services/pdf/renderer.js');
 
 async function withFakePdftoppm(run) {
  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'pdf-render-test-'));
