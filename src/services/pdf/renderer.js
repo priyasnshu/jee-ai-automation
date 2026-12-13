@@ -7,34 +7,42 @@ import { env } from '../../config/env.js';
 import { logger } from '../logger.js';
 
 const execFileAsync = promisify(execFile);
-const PAGE_WINDOW = 8;
+const PAGE_WINDOW = 4;
+const FULL_PAGE_SCALE = 1600;
 const MAX_BUFFER = 4 * 1024 * 1024;
 
 function positiveInteger(value, name) {
  if (!Number.isSafeInteger(value) || value < 1) throw new TypeError(`${name} must be a positive safe integer.`);
 }
 
-async function renderWindow({ pdfPath, outputDir, prefix, startPage, endPage, dpi }) {
- await execFileAsync('pdftoppm', ['-f', String(startPage), '-l', String(endPage), '-r', String(dpi), '-png', pdfPath, prefix],
-  { timeout: 120000, maxBuffer: MAX_BUFFER, windowsHide: true });
+async function renderWindow({ pdfPath, outputDir, prefix, startPage, endPage }) {
+ await execFileAsync('pdftoppm', [
+  '-f', String(startPage), '-l', String(endPage),
+  '-jpeg', '-jpegopt', 'quality=85', '-scale-to', String(FULL_PAGE_SCALE),
+  pdfPath, prefix
+ ], { timeout: 120000, maxBuffer: MAX_BUFFER, windowsHide: true });
+
  const prefixName = path.basename(prefix);
  const entries = await fs.readdir(outputDir);
  const byPage = new Map();
  for (const name of entries) {
-  if (!name.startsWith(`${prefixName}-`) || !name.toLowerCase().endsWith('.png')) continue;
-  const pageText = name.slice(prefixName.length + 1, -4);
+  if (!name.startsWith(`${prefixName}-`)) continue;
+  const lowerName = name.toLowerCase();
+  const extensionLength = lowerName.endsWith('.jpeg') ? 5 : lowerName.endsWith('.jpg') ? 4 : 0;
+  if (!extensionLength) continue;
+  const pageText = name.slice(prefixName.length + 1, -extensionLength);
   if (/^\d+$/.test(pageText)) byPage.set(Number(pageText), path.join(outputDir, name));
  }
  const pages = [];
  for (let pageNumber = startPage; pageNumber <= endPage; pageNumber += 1) {
   const imagePath = byPage.get(pageNumber);
-  if (!imagePath) throw new Error(`pdftoppm did not produce the expected image for page ${pageNumber}.`);
-  pages.push({ pageNumber, imagePath, renderDpi: dpi });
+  if (!imagePath) throw new Error(`pdftoppm did not produce the expected JPEG image for page ${pageNumber}.`);
+  pages.push({ pageNumber, imagePath, renderDpi: null, renderScale: FULL_PAGE_SCALE });
  }
  return pages;
 }
 
-/** Render a requested range in bounded windows of no more than eight pages. */
+/** Render a requested range in bounded four-page JPEG windows for OCR/vision. */
 export async function renderPdfPagesToImages({ pdfPath, outputDir, startPage = 1, pageCount = PAGE_WINDOW, dpi = env.PDF_RENDER_DPI }) {
  if (typeof pdfPath !== 'string' || !pdfPath.trim()) throw new TypeError('pdfPath is required.');
  if (typeof outputDir !== 'string' || !outputDir.trim()) throw new TypeError('outputDir is required.');
@@ -47,13 +55,13 @@ export async function renderPdfPagesToImages({ pdfPath, outputDir, startPage = 1
  for (let offset = 0; offset < pageCount; offset += PAGE_WINDOW) {
   const first = startPage + offset;
   const last = Math.min(startPage + pageCount - 1, first + PAGE_WINDOW - 1);
-  rendered.push(...await renderWindow({ pdfPath: source, outputDir: destination, prefix, startPage: first, endPage: last, dpi }));
+  rendered.push(...await renderWindow({ pdfPath: source, outputDir: destination, prefix, startPage: first, endPage: last }));
  }
- logger.info({ pdfPath: source, pages: rendered.length, dpi }, 'Rendered PDF pages to PNG');
+ logger.info({ pdfPath: source, pages: rendered.length, format: 'jpeg', quality: 85, scaleTo: FULL_PAGE_SCALE }, 'Rendered PDF pages to JPEG');
  return rendered;
 }
 
-/** Render all pages for compiled-PDF visual QA, still in bounded windows. */
+/** Render all pages for compiled-PDF visual QA, still in bounded JPEG windows. */
 export async function renderCompiledPdfForAudit({ pdfPath, outputDir, pageCount, dpi = env.PDF_RENDER_DPI }) {
  positiveInteger(pageCount, 'pageCount');
  return renderPdfPagesToImages({ pdfPath, outputDir, startPage: 1, pageCount, dpi });

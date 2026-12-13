@@ -34,7 +34,7 @@ function resolveRelativeSpecifier(fromFile, specifier, kind) {
 function findRelativeImports(source) {
   const imports = [];
   const patterns = [
-    { kind: 'static import/export', regex: /\b(?:import|export)\s+(?:[\s\S]*?\s+from\s+)?(['"])(\.{1,2}\/[^'"]+)\1/g },
+    { kind: 'static import/export', regex: /\b(?:import|export)\s+(?:[^;]*?\s+from\s*)?(['"])(\.{1,2}\/[^'"]+)\1/g },
     { kind: 'dynamic import()', regex: /\bimport\s*\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*\)/g },
     { kind: 'require()', regex: /\brequire\s*\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*\)/g }
   ];

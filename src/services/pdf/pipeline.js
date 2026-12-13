@@ -5,6 +5,7 @@ import { env } from '../../config/env.js';
 import { validatePdfInput } from './validator.js';
 import { processPdfBatchIsolated } from './batch.js';
 import { renderPdfPagesToImages } from './renderer.js';
+import { assertOcrImagesAvailable } from './ocr-render-guard.js';
 import { extractAndPersistFile, pageBatches, extractPass, reconcileChunk, persistCanonicalQuestions, detectDuplicates, persistDuplicateCandidates, qualityAudit, detectDiagrams } from '../questions/processing.js';
 import { generateDiagram } from '../image/diagram.service.js';
 import { compileUnifiedPdf } from './compiler.js';
@@ -93,7 +94,7 @@ async function processPdfQuestionsExecutionInternal({executionId}){
     const batch=await processPdfBatchIsolated(validFiles,async row=>{
       const extracted=await extractAndPersistFile({executionId,file:row});
       try{await renderAndPersistPageImages(row,extracted);}
-      catch(error){db.prepare(`UPDATE uploaded_files SET extraction_status=CASE WHEN extraction_status='extracted' THEN 'partial' ELSE extraction_status END,extraction_error=COALESCE(extraction_error,'') || ? WHERE id=?`).run(` Page image rendering unavailable: ${error.message}`,row.id);}
+      catch(error){db.prepare(`UPDATE uploaded_files SET extraction_status=CASE WHEN extraction_status='extracted' THEN 'partial' ELSE extraction_status END,extraction_error=COALESCE(extraction_error,'') || ? WHERE id=?`).run(` Page image rendering unavailable: ${error.message}`,row.id);assertOcrImagesAvailable({pages:extracted.pages,pageCount:extracted.pageCount,renderError:error});}
       return extracted;
     },async(row,error)=>{await markFileFailure(row,error,'extraction');recordEvent(executionId,'pdf.file_failed',{fileId:row.id,name:row.original_name,error:error.message,stage:'extraction'});});
     allByFile.push(...batch.succeeded.map(item=>({file:item.file,...item.value})));
