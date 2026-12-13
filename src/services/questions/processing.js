@@ -187,7 +187,7 @@ export async function persistPdfPages({ executionId, fileId, pages }) {
 }
 
 export async function extractAndPersistFile({ executionId, file }) {
-  const { extractPdfPages } = await import('./extractor.js');
+  const { extractPdfPages } = await import('../pdf/extractor.js');
   const extracted = await extractPdfPages({ filePath:file.absolute_path, relativePath:file.relative_path });
   const db = getDb();
   persistPdfPages({ executionId, fileId:file.id, pages:extracted.pages });
