@@ -61,7 +61,7 @@ const pdfWorker = new Worker(QUEUE_NAMES.pdfProcessing, async job => {
     const result = await processPdfQuestionsExecution({ executionId });
     return { executionId, status: result.status };
   } catch (error) {
-    if (error instanceof AllKeysExhaustedError || error?.code === 'AI_KEYS_EXHAUSTED') return pauseQuotaJob(job, executionId, error);
+    if (error instanceof AllKeysExhaustedError || error?.code === 'AI_KEYS_EXHAUSTED') return await pauseQuotaJob(job, executionId, error);
     if (error.code === 'EXECUTION_CANCELLED') {
       await updateExecutionStatus(executionId, 'cancelled', { progress: 100, errorCode: error.code, errorMessage: error.message });
     } else {
