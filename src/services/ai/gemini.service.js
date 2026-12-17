@@ -120,6 +120,6 @@ export async function geminiVisionStructuredJson({ prompt, imagePaths, responseS
 }
 export async function checkGemini() {
   if (env.MOCK_EXTERNAL_SERVICES) return {status:'mock',configured:true};
-  const health = getAiHealth();
+  const health = await getAiHealth();
   return {status:health.healthy_key_count?'configured':'not_configured',configured:health.healthy_key_count>0,keyCount:health.keys.length};
 }
