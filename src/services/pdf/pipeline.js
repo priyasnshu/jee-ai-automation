@@ -75,10 +75,10 @@ async function renderAndPersistPageImages(file,extracted) {
     }
   });
 }
-async function await recordEvent(executionId,type,payload){await dbRun('INSERT INTO execution_events (execution_id,event_type,payload_json) VALUES (?,?,?)',[executionId,type,json(payload)]);}
+async function recordEvent(executionId,type,payload){await dbRun('INSERT INTO execution_events (execution_id,event_type,payload_json) VALUES (?,?,?)',[executionId,type,json(payload)]);}
 
 async function processPdfQuestionsExecutionInternal({executionId}){
-  await await updateExecutionStatus(executionId,'running',{progress:1});
+  await updateExecutionStatus(executionId,'running',{progress:1});
   const execution=await dbGet('SELECT * FROM executions WHERE id=?',[executionId]);
   if(!execution)throw new Error('EXECUTION_NOT_FOUND');
   const files=await dbAll('SELECT * FROM uploaded_files WHERE user_id=? AND execution_id=? ORDER BY created_at ASC, id ASC',[execution.user_id,executionId]);
