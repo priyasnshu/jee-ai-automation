@@ -18,12 +18,12 @@ const { getOrCreateDefaultUser } = await import('../src/services/auth.service.js
 const { requireAuth, requireCsrf, SESSION_COOKIE } = await import('../src/middleware/auth.js');
 const { me } = await import('../src/controllers/auth.controller.js');
 
-runMigrations();
+await runMigrations();
 
-test('direct-dashboard mode defaults to no login and provisions one default workspace user', () => {
+test('direct-dashboard mode defaults to no login and provisions one default workspace user', async () => {
   assert.equal(env.AUTH_REQUIRED, false);
-  const first = getOrCreateDefaultUser();
-  const second = getOrCreateDefaultUser();
+  const first = await getOrCreateDefaultUser();
+  const second = await getOrCreateDefaultUser();
   assert.equal(first.id, second.id);
   assert.equal(first.email, 'workspace@example.test');
   assert.equal(first.display_name, 'JEE Studio Workspace');
@@ -31,7 +31,7 @@ test('direct-dashboard mode defaults to no login and provisions one default work
   assert.equal(getDb().prepare('SELECT COUNT(*) AS count FROM users').get().count, 1);
 });
 
-test('requireAuth creates an HttpOnly session and requireCsrf accepts its token', () => {
+test('requireAuth creates an HttpOnly session and requireCsrf accepts its token', async () => {
   const req = { cookies: {}, method: 'POST', get: () => req.auth?.csrf_token };
   let cookie;
   let continued = false;
@@ -41,7 +41,7 @@ test('requireAuth creates an HttpOnly session and requireCsrf accepts its token'
     json(body) { this.body = body; return this; }
   };
 
-  requireAuth(req, res, () => { continued = true; });
+  await requireAuth(req, res, () => { continued = true; });
 
   assert.equal(continued, true);
   assert.equal(cookie.name, SESSION_COOKIE);
@@ -55,9 +55,9 @@ test('requireAuth creates an HttpOnly session and requireCsrf accepts its token'
   assert.equal(csrfContinued, true);
 });
 
-test('GET /api/auth/me returns the active mode and CSRF token', t => {
-  t.after(() => {
-    closeDb();
+test('GET /api/auth/me returns the active mode and CSRF token', async t => {
+  t.after(async () => {
+    await closeDb();
     rmSync(directory, { recursive: true, force: true });
   });
   let response;

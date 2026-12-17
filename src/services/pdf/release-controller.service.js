@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { getDb } from '../../database/index.js';
+import { dbTransaction } from '../../database/index.js';
 import { env } from '../../config/env.js';
 import { internalId } from '../../utils/ids.js';
 import { detectRawLatexInPdfText } from './auditor.js';
@@ -71,12 +71,16 @@ function roundSnapshot(round, metrics, audit, compiled) {
   return { round, metrics, minimum: metrics.minimum, average: metrics.average, auditStatus: audit?.status ?? null, compiledPdfId: compiled?.id ?? null, at: new Date().toISOString() };
 }
 
-function persistReleaseReport(executionId, report) {
-  const db = getDb();
-  const row = db.prepare('SELECT id FROM release_reports WHERE execution_id=? ORDER BY created_at DESC LIMIT 1').get(executionId);
+async function persistReleaseReport(executionId, report) {
   const values = [report.roundsRun, report.status, report.threshold, JSON.stringify(report.metrics), JSON.stringify(report.roundsHistory), JSON.stringify(report.quarantinedIds), JSON.stringify(report.sourceErrorNotes), report.independenceLevel, JSON.stringify(report.modelsUsed), report.reportPath, report.certificatePath, report.needsReviewPdfPath, report.answerKeyPath, report.draftWatermark ? 1 : 0];
-  if (row) db.prepare(`UPDATE release_reports SET rounds_run=?,status=?,threshold=?,metrics_json=?,rounds_history_json=?,quarantined_ids_json=?,source_error_notes_json=?,independence_level=?,models_used_json=?,report_path=?,certificate_path=?,needs_review_pdf_path=?,answer_key_path=?,draft_watermark=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(...values, row.id);
-  else db.prepare(`INSERT INTO release_reports (id,execution_id,rounds_run,status,threshold,metrics_json,rounds_history_json,quarantined_ids_json,source_error_notes_json,independence_level,models_used_json,report_path,certificate_path,needs_review_pdf_path,answer_key_path,draft_watermark) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(internalId('release'), executionId, ...values);
+  await dbTransaction(async tx => {
+    const row = await tx.get('SELECT id FROM release_reports WHERE execution_id=? ORDER BY created_at DESC, id DESC LIMIT 1', [executionId]);
+    if (row) {
+      await tx.run(`UPDATE release_reports SET rounds_run=?,status=?,threshold=?,metrics_json=?,rounds_history_json=?,quarantined_ids_json=?,source_error_notes_json=?,independence_level=?,models_used_json=?,report_path=?,certificate_path=?,needs_review_pdf_path=?,answer_key_path=?,draft_watermark=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`, [...values, row.id]);
+    } else {
+      await tx.run(`INSERT INTO release_reports (id,execution_id,rounds_run,status,threshold,metrics_json,rounds_history_json,quarantined_ids_json,source_error_notes_json,independence_level,models_used_json,report_path,certificate_path,needs_review_pdf_path,answer_key_path,draft_watermark) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [internalId('release'), executionId, ...values]);
+    }
+  });
 }
 
 export async function runReleaseLoop({ executionId, maxRounds = env.MAX_RELEASE_ROUNDS ?? 3, threshold = env.RELEASE_THRESHOLD ?? 0.90, compileFn, auditFn, repairFn, questions = [], census = null, quarantinedIds = [], sourceErrorNotes = [], independenceLevel = 'unknown', modelsUsed = [], answerKeyPath = null, reportDir } = {}) {
@@ -169,7 +173,7 @@ export async function runReleaseLoop({ executionId, maxRounds = env.MAX_RELEASE_
   };
   await fs.writeFile(reportPath, JSON.stringify(report, null, 2), { encoding: 'utf8', mode: 0o600 });
   await fs.writeFile(certificatePath, buildQualityCertificateHtml(report), { encoding: 'utf8', mode: 0o600 });
-  persistReleaseReport(executionId, report);
+  await persistReleaseReport(executionId, report);
   return { ...report, compiled, audit, metrics, questions: currentQuestions };
 }
 

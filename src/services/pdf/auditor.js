@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { getDb } from '../../database/index.js';
+import { dbGet, dbAll, dbRun } from '../../database/index.js';
 import { env } from '../../config/env.js';
 import { internalId } from '../../utils/ids.js';
 import { json, safeJsonParse } from '../../utils/json.js';
@@ -69,8 +69,7 @@ async function verifyVisualPages(pages, expectedCount, executionId) {
 
 export async function auditCompiledPdf({ executionId, compiledPdfId } = {}) {
   if (!executionId || !compiledPdfId) throw new TypeError('executionId and compiledPdfId are required.');
-  const db = getDb();
-  const compiled = db.prepare('SELECT * FROM compiled_pdfs WHERE id=? AND execution_id=?').get(compiledPdfId, executionId);
+  const compiled = await dbGet('SELECT * FROM compiled_pdfs WHERE id=? AND execution_id=?', [compiledPdfId, executionId]);
   if (!compiled) throw new Error('COMPILED_PDF_NOT_FOUND');
   const manifest = manifestFrom(compiled);
   const pdfPath = path.resolve(compiled.file_path);
@@ -130,7 +129,7 @@ export async function auditCompiledPdf({ executionId, compiledPdfId } = {}) {
   try {
     const threshold = Number(manifest.diagramApprovalThreshold ?? env.DIAGRAM_APPROVAL_THRESHOLD);
     const expectedIds = Array.isArray(manifest.expectedApprovedDiagramIds) ? manifest.expectedApprovedDiagramIds : [];
-    const included = expectedIds.map(id => db.prepare('SELECT * FROM diagrams WHERE id=? AND execution_id=?').get(id, executionId));
+    const included = await Promise.all(expectedIds.map(id => dbGet('SELECT * FROM diagrams WHERE id=? AND execution_id=?', [id, executionId])));
     const missingRecords = included.map((row, index) => row ? null : expectedIds[index]).filter(Boolean);
     const invalidRows = included.filter(row => row && (row.approval_status !== 'approved' || Number(row.approval_score) < threshold || !row.svg_path));
     const missingFiles = [];
@@ -141,7 +140,7 @@ export async function auditCompiledPdf({ executionId, compiledPdfId } = {}) {
       }
     }
     const flagged = new Set(Array.isArray(manifest.unapprovedDiagramQuestionIds) ? manifest.unapprovedDiagramQuestionIds : []);
-    const currentRows = db.prepare('SELECT question_id,approval_status,approval_score FROM diagrams WHERE execution_id=?').all(executionId);
+    const currentRows = await dbAll('SELECT question_id,approval_status,approval_score FROM diagrams WHERE execution_id=?', [executionId]);
     const approvedQuestionIds = new Set(currentRows.filter(row => row.question_id && row.approval_status === 'approved' && Number(row.approval_score) >= threshold).map(row => row.question_id));
     const currentUnapproved = currentRows.map(row => row.question_id).filter(questionId => questionId && !approvedQuestionIds.has(questionId));
     for (const questionId of currentUnapproved) flagged.add(questionId);
@@ -165,9 +164,9 @@ export async function auditCompiledPdf({ executionId, compiledPdfId } = {}) {
     completion_gate_passed: completionGatePassed, overall_score: overallScore, status, issues
   };
   const auditId = internalId('audit');
-  db.prepare(`INSERT INTO pdf_audits (id,compiled_pdf_id,execution_id,structural_ok,content_reconciled,visual_ok,diagrams_ok,completion_gate_passed,overall_score,issues_json,report_json,status)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(auditId, compiledPdfId, executionId, bool(structuralOk), bool(contentOk), bool(visualOk), bool(diagramsOk), bool(completionGatePassed), overallScore, json(issues), json(report), status);
-  db.prepare('UPDATE compiled_pdfs SET page_count=?,qa_status=? WHERE id=?').run(pageCount, status, compiledPdfId);
+  await dbRun(`INSERT INTO pdf_audits (id,compiled_pdf_id,execution_id,structural_ok,content_reconciled,visual_ok,diagrams_ok,completion_gate_passed,overall_score,issues_json,report_json,status)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, [auditId, compiledPdfId, executionId, bool(structuralOk), bool(contentOk), bool(visualOk), bool(diagramsOk), bool(completionGatePassed), overallScore, json(issues), json(report), status]);
+  await dbRun('UPDATE compiled_pdfs SET page_count=?,qa_status=? WHERE id=?', [pageCount, status, compiledPdfId]);
   logger.info({ executionId, compiledPdfId, auditId, status, completionGatePassed, pageCount, pagesInspected }, 'Compiled PDF audit completed');
   return { id: auditId, compiledPdfId, executionId, ...report };
 }

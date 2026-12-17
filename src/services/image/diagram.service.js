@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { env } from '../../config/env.js';
-import { getDb } from '../../database/index.js';
+import { dbGet, dbRun } from '../../database/index.js';
 import { internalId } from '../../utils/ids.js';
 import { json } from '../../utils/json.js';
 import { scoreDiagramRubric, DIAGRAM_SCORE_WEIGHTS, evaluateDiagramGateV2, deriveRequiredDiagramLabels } from './diagram.score.js';
@@ -63,10 +63,9 @@ export async function generateDiagram({ executionId, question, diagramType, reas
   await fs.mkdir(dir, { recursive: true });
   const filePath = path.join(dir, `${id}.svg`);
   const previewPath = path.join(dir, `${id}.preview.png`);
-  const db = getDb();
-  db.prepare(`INSERT INTO diagrams (id,question_id,execution_id,diagram_type,file_path,prompt_version,provider,model,prompt,engine,svg_path,approval_status,attempt_count)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, question.id, executionId, diagramType || 'unspecified', filePath, 'scientific-diagram.v2', 'deterministic', engine,
-      String(reason ?? ''), engine, filePath, 'pending', 0);
+  await dbRun(`INSERT INTO diagrams (id,question_id,execution_id,diagram_type,file_path,prompt_version,provider,model,prompt,engine,svg_path,approval_status,attempt_count)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, [id, question.id, executionId, diagramType || 'unspecified', filePath, 'scientific-diagram.v2', 'deterministic', engine,
+      String(reason ?? ''), engine, filePath, 'pending', 0]);
 
   let final = null; let lastCritique = '';
   const maxAttempts = Math.max(1, Math.min(5, env.MAX_DIAGRAM_RETRIES || 3));
@@ -102,9 +101,9 @@ export async function generateDiagram({ executionId, question, diagramType, reas
     const score = computeWeightedDiagramScore(rubric, hardFailures);
     const decision = score.approved ? 'approved' : (attempt < maxAttempts && !verifierError ? 'retry' : 'needs_review');
     const critique = verifierError ? `Independent verification unavailable: ${verifierError.message}` : critiqueFrom(verification);
-    db.prepare(`INSERT INTO diagram_reviews (id,diagram_id,question_id,execution_id,attempt_number,reviewer_provider,reviewer_model,score,rubric_json,hard_check_failures_json,critique,decision)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(internalId('drev'), id, question.id, executionId, attempt, reviewer.provider, reviewer.model, score.weighted,
-        json(rubric), json(hardFailures), critique, decision);
+    await dbRun(`INSERT INTO diagram_reviews (id,diagram_id,question_id,execution_id,attempt_number,reviewer_provider,reviewer_model,score,rubric_json,hard_check_failures_json,critique,decision)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, [internalId('drev'), id, question.id, executionId, attempt, reviewer.provider, reviewer.model, score.weighted,
+        json(rubric), json(hardFailures), critique, decision]);
     final = { ...draft, svg, score, rubric, hardFailures, decision, reviewer, critique, attempt };
     lastCritique = critique;
     if (score.approved) break;
@@ -115,7 +114,7 @@ export async function generateDiagram({ executionId, question, diagramType, reas
   const figureRef = typeof question.figure_ref === 'string'
     ? (() => { try { return JSON.parse(question.figure_ref); } catch { return null; } })()
     : (question.figure_ref ?? (() => { try { return JSON.parse(question.figure_ref_json || 'null'); } catch { return null; } })());
-  const sourceRecord = question.source_file_id ? db.prepare('SELECT relative_path FROM uploaded_files WHERE id=?').get(question.source_file_id) : null;
+  const sourceRecord = question.source_file_id ? await dbGet('SELECT relative_path FROM uploaded_files WHERE id=?', [question.source_file_id]) : null;
   const sourcePdfValue = question.source_pdf_path ?? sourceRecord?.relative_path;
   const sourcePdfPath = sourcePdfValue ? path.resolve(process.cwd(), sourcePdfValue) : null;
   if (figureRef?.box_2d && sourcePdfPath) {
@@ -131,8 +130,7 @@ export async function generateDiagram({ executionId, question, diagramType, reas
       svgMarkup: final.svg,
       outputDir: dir,
       threshold: APPROVAL_THRESHOLD(),
-      diagramId: id,
-      db
+      diagramId: id
     });
   } else {
     // No source crop or measured SVG/crop comparison is available: fail closed.
@@ -147,16 +145,16 @@ export async function generateDiagram({ executionId, question, diagramType, reas
     });
   }
   const approvalStatus = final.score.approved && diagramV2.approved ? 'approved' : 'needs_review';
-  db.prepare('UPDATE diagram_reviews SET hard_check_failures_json=?,decision=? WHERE diagram_id=? AND attempt_number=?')
-    .run(json(diagramV2.hardFailures ?? []), approvalStatus, id, final.attempt);
+  await dbRun('UPDATE diagram_reviews SET hard_check_failures_json=?,decision=? WHERE diagram_id=? AND attempt_number=?',
+    [json(diagramV2.hardFailures ?? []), approvalStatus, id, final.attempt]);
   const renderMode = diagramV2.renderMode ?? 'svg_redraw';
-  db.prepare(`UPDATE diagrams SET file_path=?,svg_path=?,engine=?,spec_json=?,tool_export_json=?,approval_score=?,approval_status=?,attempt_count=?,provider=?,model=?,prompt=?,render_mode=?,box_2d_json=?,crop_path=?,cleaned_crop_path=?,ocr_labels_json=?,edge_overlap_score=?,label_loss_flags_json=? WHERE id=?`)
-    .run(diagramV2.filePath ?? filePath, filePath, engine, json(final.spec), json(final.toolExport), final.score.weighted, approvalStatus, final.attempt,
+  await dbRun(`UPDATE diagrams SET file_path=?,svg_path=?,engine=?,spec_json=?,tool_export_json=?,approval_score=?,approval_status=?,attempt_count=?,provider=?,model=?,prompt=?,render_mode=?,box_2d_json=?,crop_path=?,cleaned_crop_path=?,ocr_labels_json=?,edge_overlap_score=?,label_loss_flags_json=? WHERE id=?`,
+    [diagramV2.filePath ?? filePath, filePath, engine, json(final.spec), json(final.toolExport), final.score.weighted, approvalStatus, final.attempt,
       final.reviewer.provider, final.reviewer.model, String(reason ?? ''), renderMode,
       figureRef?.box_2d ? json(figureRef.box_2d) : null, diagramV2.cropPath ?? null, diagramV2.cleanedCropPath ?? null,
-      json(ocrLabels), diagramV2.edgeOverlapScore ?? null, json(diagramV2.labelLossFlags ?? []), id);
-  db.prepare(`UPDATE questions SET diagram_engine=?,diagram_spec_json=?,diagram_approval_score=?,status=CASE WHEN ?='approved' THEN status ELSE 'needs_review' END,updated_at=CURRENT_TIMESTAMP WHERE id=?`)
-    .run(engine, json(final.spec), final.score.weighted, approvalStatus, question.id);
+      json(ocrLabels), diagramV2.edgeOverlapScore ?? null, json(diagramV2.labelLossFlags ?? []), id]);
+  await dbRun(`UPDATE questions SET diagram_engine=?,diagram_spec_json=?,diagram_approval_score=?,status=CASE WHEN ?='approved' THEN status ELSE 'needs_review' END,updated_at=CURRENT_TIMESTAMP WHERE id=?`,
+    [engine, json(final.spec), final.score.weighted, approvalStatus, question.id]);
   const renderModeLabel = ({ faithful_crop: 'Faithful crop', cleaned_crop: 'Cleaned crop', svg_redraw: 'Redrawn SVG' })[renderMode];
   logger.info({ executionId, questionId: question.id, diagramId: id, engine, attemptCount: final.attempt, approvalStatus, renderMode, score: final.score.weighted }, 'Scientific diagram review completed');
   return { id, filePath: diagramV2.filePath ?? filePath, svgPath: filePath, engine, provider: final.reviewer.provider, model: final.reviewer.model, score: final.score.weighted, approvalStatus, attemptCount: final.attempt, spec: final.spec, toolExport: final.toolExport, critique: final.critique, renderMode, renderModeLabel, cropPath: diagramV2.cropPath ?? null, cleanedCropPath: diagramV2.cleanedCropPath ?? null, edgeOverlapScore: diagramV2.edgeOverlapScore ?? null, labelLossFlags: diagramV2.labelLossFlags ?? [], hardFailures: diagramV2.hardFailures ?? [] };

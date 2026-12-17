@@ -1,11 +1,11 @@
 import { getAiQuotaSnapshot } from '../ai/key-pool.service.js';
 
-export function estimatePdfProcessing({ totalPages, passes = 3, slowMode = false, model }) {
+export async function estimatePdfProcessing({ totalPages, passes = 3, slowMode = false, model }) {
  const pages=Number(totalPages), passCount=Number(passes);
  if(!Number.isSafeInteger(pages)||pages<1||pages>100000)throw Object.assign(new Error('totalPages must be an integer from 1 to 100000'),{status:400});
  if(!Number.isSafeInteger(passCount)||passCount<1||passCount>10)throw Object.assign(new Error('passes must be an integer from 1 to 10'),{status:400});
  const batchCount=Math.ceil(pages/8),estimatedCalls=batchCount*passCount;
- const pool=getAiQuotaSnapshot(model);
+ const pool=await getAiQuotaSnapshot(model);
  const dailyCapacity=pool.remainingDailyQuota;
  const callsPerMinute=Math.max(1,pool.healthyKeys*pool.requestsPerMinutePerKey);
  const baseMinutes=estimatedCalls/callsPerMinute;

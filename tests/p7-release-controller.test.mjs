@@ -18,7 +18,7 @@ const { getDb, runMigrations, closeDb } = await import('../src/database/index.js
 const { runReleaseLoop, computeReleaseMetrics } = await import('../src/services/pdf/release-controller.service.js');
 const { buildPrintableHtml, buildPureNodePdf } = await import('../src/services/pdf/pdf.pure.js');
 const { compileUnifiedPdf } = await import('../src/services/pdf/compiler.js');
-runMigrations();
+await runMigrations();
 const db = getDb();
 db.prepare("INSERT INTO users(id,email,password_hash,display_name) VALUES('u1','p7@example.invalid','x','P7')").run();
 db.prepare("INSERT INTO executions(id,user_id,instruction,status) VALUES('e1','u1','test','running')").run();
@@ -92,4 +92,4 @@ test('compiler writes verified-only main PDF and a separate review appendix', as
   assert.deepEqual(appendix.manifest.expectedQuestionIds,['qr','qs']);
 });
 
-test.after(() => { closeDb(); rmSync(tempDir,{recursive:true,force:true}); });
+test.after(async () => { await closeDb(); rmSync(tempDir,{recursive:true,force:true}); });
