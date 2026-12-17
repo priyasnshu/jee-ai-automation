@@ -65,8 +65,8 @@ test('content-addressed cache reuses identical content and invalidates prompt/mo
  assert.equal(calls,3,'changing prompt or model must require a fresh call');
 });
 
-test('56-page estimator computes seven batches and detects insufficient daily quota',()=>{
- const estimate=estimatePdfProcessing({totalPages:56,passes:3,slowMode:true,model:'mock'});
+test('56-page estimator computes seven batches and detects insufficient daily quota',async()=>{
+ const estimate=await estimatePdfProcessing({totalPages:56,passes:3,slowMode:true,model:'mock'});
  assert.equal(estimate.batchCount,7);
  assert.equal(estimate.estimatedCalls,21);
  assert.equal(estimate.totalPages,56);
