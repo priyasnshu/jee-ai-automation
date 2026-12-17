@@ -43,15 +43,16 @@ const shutdown = async signal => {
 
   server.close(async error => {
     let shutdownError = error;
-    const closeSteps = [
-      ...(embeddedWorker ? [closeAutomationWorker, closeQueues] : []),
-      closeRedis,
-      closeDb
-    ];
-    for (const closeStep of closeSteps) {
-      try { await closeStep(); }
+    if (embeddedWorker) {
+      try { await closeAutomationWorker(); }
+      catch (closeFailure) { shutdownError ||= closeFailure; }
+      try { await closeQueues(); }
       catch (closeFailure) { shutdownError ||= closeFailure; }
     }
+    try { await closeRedis(); }
+    catch (closeFailure) { shutdownError ||= closeFailure; }
+    try { await closeDb(); }
+    catch (closeFailure) { shutdownError ||= closeFailure; }
     if (shutdownError) {
       logger.error({ err: shutdownError }, 'API server shutdown failed');
       process.exit(1);
