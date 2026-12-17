@@ -43,7 +43,7 @@ export async function runAutomation(req, res) {
   });
   if (parsed.data.branch === 'pdf_questions') {
     const totalPages = parsed.data.totalPages ?? files.reduce((sum, file) => sum + Number(file.page_count || 0), 0);
-    const estimate = totalPages > 0 ? estimatePdfProcessing({ totalPages, passes: 3, slowMode: parsed.data.slowMode }) : null;
+    const estimate = totalPages > 0 ? await estimatePdfProcessing({ totalPages, passes: 3, slowMode: parsed.data.slowMode }) : null;
     await dbRun('UPDATE executions SET slow_mode=?,estimate_json=? WHERE id=?', [parsed.data.slowMode ? 1 : 0, JSON.stringify(estimate || {status:'unavailable',reason:'total_pages_required'}), execution.id]);
   }
 
@@ -276,7 +276,7 @@ export async function pdfEstimate(req, res, next) {
     const files=await getUserFiles(req.auth.user_id,body.fileIds);
     if(files.length!==body.fileIds.length)return res.status(400).json({error:'invalid_files',message:'One or more files do not belong to your account.'});
     const totalPages=body.totalPages ?? files.reduce((sum,file)=>sum+Number(file.page_count||0),0);
-    const estimate=estimatePdfProcessing({totalPages,passes:body.passes??3,slowMode:body.slowMode===true});
+    const estimate=await estimatePdfProcessing({totalPages,passes:body.passes??3,slowMode:body.slowMode===true});
     return res.json({estimate});
   } catch(error) { return next(error); }
 }
