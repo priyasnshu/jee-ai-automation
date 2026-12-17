@@ -3,10 +3,10 @@ import { connectRedis, closeRedis } from './queues/redis.js';
 import { closeQueues } from './queues/queues.js';
 import { logger } from './services/logger.js';
 
-runMigrations();
-// Load workers only after migrations; worker concurrency reads the persisted AI key pool.
-const { closeAutomationWorker } = await import('./workers/automation.worker.js');
+await runMigrations();
 await connectRedis();
+// Load workers only after migrations and Redis are ready; concurrency reads the persisted AI key pool.
+const { closeAutomationWorker } = await import('./workers/automation.worker.js');
 logger.info('Worker process started');
 
 const shutdown = async signal => {
@@ -15,9 +15,11 @@ const shutdown = async signal => {
     await closeAutomationWorker();
     await closeQueues();
     await closeRedis();
-    closeDb();
-  } finally {
+    await closeDb();
     process.exit(0);
+  } catch (error) {
+    logger.error({ err: error }, 'Worker shutdown failed');
+    process.exit(1);
   }
 };
 
