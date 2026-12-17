@@ -37,7 +37,8 @@
     "playwright": "latest",
     "mathjs": "^15.1.0",
     "katex": "^0.16.27",
-    "pngjs": "^7.0.0"
+    "pngjs": "^7.0.0",
+    "pg": "^8.13.0"
   },
   "devDependencies": {}
 }
