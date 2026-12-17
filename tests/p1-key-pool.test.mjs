@@ -44,22 +44,22 @@ const server = http.createServer(async (req,res) => {
 });
 let endpoint;
 before(async () => {
-  runMigrations();
+  await runMigrations();
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   endpoint = `http://127.0.0.1:${server.address().port}/generate`;
 });
 after(async () => {
   server.closeAllConnections?.();
   await new Promise(resolve => server.close(resolve));
-  closeDb();
+  await closeDb();
   rmSync(directory,{recursive:true,force:true});
 });
 function resetKeys() {
   getDb().prepare('DELETE FROM ai_keys').run();
   handler = async () => ({status:200,body:{text:'{"ok":true}'}});
 }
-function addKeys(count) {
-  return Array.from({length:count},(_,i)=>addAiKey({key:`test-gemini-key-${String(i+1).padStart(2,'0')}-secret-value`,label:`Key ${i+1}`,project_label:'P1 tests'}));
+async function addKeys(count) {
+  return Promise.all(Array.from({length:count},(_,i)=>addAiKey({key:`test-gemini-key-${String(i+1).padStart(2,'0')}-secret-value`,label:`Key ${i+1}`,project_label:'P1 tests'})));
 }
 async function mockRequest({key,model}) {
   const response = await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','x-test-key':key},body:JSON.stringify({model})});
@@ -80,7 +80,7 @@ test('AES-256-GCM encrypts/decrypts and secret redaction strips URL keys, Bearer
 });
 
 test('429 with RetryInfo cools the affected key and immediately rotates to a healthy key',async()=>{
-  resetKeys();const keys=addKeys(2);
+  resetKeys();const keys=await addKeys(2);
   handler=async({key})=>key=== 'test-gemini-key-01-secret-value'
     ? {status:429,body:{message:'RESOURCE_EXHAUSTED',details:[{'@type':'type.googleapis.com/google.rpc.RetryInfo',retryDelay:'2s'}]}}
     : {status:200,body:{text:'{"ok":true}'}};
@@ -92,7 +92,7 @@ test('429 with RetryInfo cools the affected key and immediately rotates to a hea
 });
 
 test('429 without RetryInfo uses the conservative fallback cooldown',async()=>{
-  resetKeys();const [key]=addKeys(1);
+  resetKeys();const [key]=await addKeys(1);
   handler=async()=>({status:429,body:{message:'RESOURCE_EXHAUSTED rate limit'}});
   await assert.rejects(runWithKeyPool({models:['model-primary'],request:mockRequest}),AllKeysExhaustedError);
   const row=getDb().prepare('SELECT * FROM ai_keys WHERE id=?').get(key.id);
@@ -101,7 +101,7 @@ test('429 without RetryInfo uses the conservative fallback cooldown',async()=>{
 });
 
 test('daily quota cools a key until midnight in AI_QUOTA_RESET_TZ',async()=>{
-  resetKeys();const [key]=addKeys(1);
+  resetKeys();const [key]=await addKeys(1);
   handler=async()=>({status:429,body:{message:'Daily per-day request quota exceeded',details:[{'@type':'type.googleapis.com/google.rpc.QuotaFailure',violations:[{quotaId:'GenerateRequestsPerDayPerProject'}]}]}});
   await assert.rejects(runWithKeyPool({models:['model-primary'],request:mockRequest}),AllKeysExhaustedError);
   const row=getDb().prepare('SELECT * FROM ai_keys WHERE id=?').get(key.id);
@@ -110,9 +110,9 @@ test('daily quota cools a key until midnight in AI_QUOTA_RESET_TZ',async()=>{
   assert.ok(Math.abs(Date.parse(row.cooldown_until)-reset.getTime())<1500);
 });
 
-test('quota reset formatter is cached and repeated health probes have bounded RSS growth', () => {
+test('quota reset formatter is cached and repeated health probes have bounded RSS growth', async () => {
   resetKeys();
-  addKeys(2);
+  await addKeys(2);
 
   const OriginalDateTimeFormat = Intl.DateTimeFormat;
   let formatterConstructions = 0;
@@ -123,7 +123,7 @@ test('quota reset formatter is cached and repeated health probes have bounded RS
 
   try {
     const rssBefore = process.memoryUsage().rss;
-    const health = getAiHealth();
+    const health = await getAiHealth();
     const rssAfterFirstHealth = process.memoryUsage().rss;
 
     assert.equal(health.keys.length, 2);
@@ -157,7 +157,7 @@ test('quota reset formatter is cached and repeated health probes have bounded RS
 });
 
 test('503 storms use bounded full jitter, preserve keys, and advance through the model chain',async()=>{
-  resetKeys();addKeys(2);const seen=[];const delays=[];
+  resetKeys();await addKeys(2);const seen=[];const delays=[];
   handler=async({model})=>{seen.push(model);return model==='model-primary'?{status:503,body:{message:'temporarily unavailable'}}:{status:200,body:{text:'{"ok":true}'}}};
   const result=await runWithKeyPool({models:['model-primary','model-fallback'],request:mockRequest,random:()=>0,wait:async ms=>delays.push(ms)});
   assert.deepEqual(result,{text:'{"ok":true}'});
@@ -168,7 +168,7 @@ test('503 storms use bounded full jitter, preserve keys, and advance through the
 });
 
 test('401/403 invalid credentials disable only the bad key and continue',async()=>{
-  resetKeys();const keys=addKeys(2);
+  resetKeys();const keys=await addKeys(2);
   handler=async({key})=>key==='test-gemini-key-01-secret-value'
     ? {status:401,body:{message:'API key not valid'}}
     : {status:200,body:{text:'{"ok":true}'}};
@@ -178,7 +178,7 @@ test('401/403 invalid credentials disable only the bad key and continue',async()
 });
 
 test('slow requests time out and rotate; malformed structured JSON gets one schema retry and repair',async()=>{
-  resetKeys();addKeys(2);
+  resetKeys();await addKeys(2);
   handler=async({key})=>key==='test-gemini-key-01-secret-value'?{hang:true}:{status:200,body:{text:'{"ok":true}'}};
   const result=await runWithKeyPool({models:['model-primary'],request:mockRequest,maxSameKeyRetries:1,timeoutMs:15,wait:async()=>{}});
   assert.deepEqual(result,{text:'{"ok":true}'});
@@ -191,7 +191,7 @@ test('slow requests time out and rotate; malformed structured JSON gets one sche
 });
 
 test('seven-key chaos: six mid-run failures still allow the batch request to complete',async()=>{
-  resetKeys();const keys=addKeys(7);
+  resetKeys();const keys=await addKeys(7);
   handler=async({key})=>Number(key.match(/key-(\d+)/)?.[1])<=6
     ? {status:503,body:{message:'upstream unavailable'}}
     : {status:200,body:{text:'{"batch":"complete"}'}};
@@ -201,16 +201,16 @@ test('seven-key chaos: six mid-run failures still allow the batch request to com
 });
 
 test('all keys exhausted produces a typed resumeAt and persists paused_quota execution state',async()=>{
-  resetKeys();const [key]=addKeys(1);
+  resetKeys();const [key]=await addKeys(1);
   handler=async()=>({status:429,body:{message:'Daily quota exceeded per day'}});
   let exhausted;
   try { await runWithKeyPool({models:['model-primary'],request:mockRequest}); }
   catch(error) { exhausted=error; }
   assert.ok(exhausted instanceof AllKeysExhaustedError);
   assert.ok(Number.isFinite(Date.parse(exhausted.resumeAt)));
-  const user=getOrCreateDefaultUser();
-  const execution=createExecution({userId:user.id,instruction:'P1 quota pause test'});
-  updateExecutionStatus(execution.id,'paused_quota',{resumeAt:exhausted.resumeAt,errorCode:'AI_KEYS_EXHAUSTED',errorMessage:'Quota pause test'});
+  const user=await getOrCreateDefaultUser();
+  const execution=await createExecution({userId:user.id,instruction:'P1 quota pause test'});
+  await updateExecutionStatus(execution.id,'paused_quota',{resumeAt:exhausted.resumeAt,errorCode:'AI_KEYS_EXHAUSTED',errorMessage:'Quota pause test'});
   const persisted=getDb().prepare('SELECT status,resume_at FROM executions WHERE id=?').get(execution.id);
   assert.equal(persisted.status,'paused_quota');
   assert.equal(persisted.resume_at,exhausted.resumeAt);
@@ -220,7 +220,7 @@ test('all keys exhausted produces a typed resumeAt and persists paused_quota exe
 
 test('short RPM cooldown waits once and retries the model loop while daily quota remains', async () => {
   resetKeys();
-  const keys = addKeys(2);
+  const keys = await addKeys(2);
   const { env } = await import('../src/config/env.js');
   const originalLimits = env.AI_LIMITS;
   env.AI_LIMITS = { default: { rpm: 1, tpm: 1_000_000, rpd: 1_000 } };
