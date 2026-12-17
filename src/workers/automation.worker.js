@@ -47,7 +47,7 @@ async function routeJob(job) {
 
 const embeddedWorker = process.env.EMBEDDED_WORKER === 'true';
 const automationConcurrency = embeddedWorker ? 1 : 2;
-const pdfConcurrency = embeddedWorker ? 1 : getAiConcurrency();
+const pdfConcurrency = embeddedWorker ? 1 : await getAiConcurrency();
 
 const automationWorker = new Worker(QUEUE_NAMES.automation, routeJob, { connection: redis, concurrency: automationConcurrency });
 const pdfWorker = new Worker(QUEUE_NAMES.pdfProcessing, async job => {
