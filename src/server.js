@@ -3,17 +3,18 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { connectRedis, closeRedis } from './queues/redis.js';
 import { closeDb, runMigrations } from './database/index.js';
+import { cleanupExpiredSessions } from './services/auth.service.js';
 import { logger } from './services/logger.js';
 
 const embeddedWorker = process.env.EMBEDDED_WORKER === 'true';
 let closeAutomationWorker;
 let closeQueues;
 
+await runMigrations();
+await cleanupExpiredSessions();
 await connectRedis();
 
 if (embeddedWorker) {
-  // Ensure the schema is ready before the worker's first heartbeat write.
-  runMigrations();
   ({ closeAutomationWorker } = await import('./workers/automation.worker.js'));
   ({ closeQueues } = await import('./queues/queues.js'));
 }
@@ -47,7 +48,7 @@ const shutdown = async signal => {
         await closeQueues();
       }
       await closeRedis();
-      closeDb();
+      await closeDb();
       process.exit(error ? 1 : 0);
     } catch (shutdownError) {
       logger.error({ err: shutdownError }, 'API server shutdown failed');
