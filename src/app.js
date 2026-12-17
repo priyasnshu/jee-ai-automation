@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import pinoHttp from 'pino-http';
 import path from 'node:path';
 import { env } from './config/env.js';
-import { getDb, runMigrations } from './database/index.js';
+
 import { requestId } from './middleware/request-id.js';
 import { requireAuth } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
@@ -14,13 +14,9 @@ import aiRoutes from './routes/ai.routes.js';
 import filesRoutes from './routes/files.routes.js';
 import automationRoutes from './routes/automation.routes.js';
 import pdfRoutes from './routes/pdf.routes.js';
-import { cleanupExpiredSessions } from './services/auth.service.js';
 import { logger } from './services/logger.js';
 import { secondaryVerifierStatus } from './services/ai/verifier.service.js';
 import { health } from './controllers/health.controller.js';
-
-runMigrations();
-cleanupExpiredSessions();
 
 export function createApp() {
   const app = express();
