@@ -37,7 +37,7 @@ async function routeJob(job) {
     await logExecution(executionId, 'worker', 'automation-route', 'info', 'Phase 1 router completed; this branch is intentionally deferred to its implementation phase.', { branch: output.branch, confidence: output.confidence });
     return { executionId, branch: output.branch, confidence: output.confidence };
   } catch (error) {
-    if (error instanceof AllKeysExhaustedError || error?.code === 'AI_KEYS_EXHAUSTED') return pauseQuotaJob(job, executionId, error);
+    if (error instanceof AllKeysExhaustedError || error?.code === 'AI_KEYS_EXHAUSTED') return await pauseQuotaJob(job, executionId, error);
     await updateStep(stepId, 'failed', {}, error.message);
     await updateExecutionStatus(executionId, 'failed', { progress: 100, errorCode: 'ROUTER_FAILED', errorMessage: error.message });
     await logExecution(executionId, 'worker', 'automation-route', 'error', 'Automation routing failed');
@@ -53,7 +53,7 @@ const automationWorker = new Worker(QUEUE_NAMES.automation, routeJob, { connecti
 const pdfWorker = new Worker(QUEUE_NAMES.pdfProcessing, async job => {
   if (job.name === 'regenerate-question') {
     const { regenerateQuestion } = await import('../services/questions/processing.js');
-    return regenerateQuestion({ questionId: job.data.questionId, userId: job.data.userId });
+    return await regenerateQuestion({ questionId: job.data.questionId, userId: job.data.userId });
   }
   const { executionId } = job.data;
   try {
@@ -87,6 +87,9 @@ await workerHeartbeat('running');
 
 export async function closeAutomationWorker() {
   clearInterval(heartbeatTimer);
-  await workerHeartbeat('stopping');
-  await Promise.all([automationWorker.close(), pdfWorker.close()]);
+  try {
+    await workerHeartbeat('stopping');
+  } finally {
+    await Promise.all([automationWorker.close(), pdfWorker.close()]);
+  }
 }
