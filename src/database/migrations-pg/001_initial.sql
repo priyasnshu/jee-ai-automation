@@ -1,5 +1,3 @@
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS schema_migrations (
   id TEXT PRIMARY KEY,
   applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -97,7 +95,7 @@ CREATE TABLE IF NOT EXISTS execution_steps (
 CREATE INDEX IF NOT EXISTS idx_execution_steps_execution_order ON execution_steps(execution_id, step_order);
 
 CREATE TABLE IF NOT EXISTS execution_events (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id BIGSERIAL PRIMARY KEY,
   execution_id TEXT NOT NULL REFERENCES executions(id) ON DELETE CASCADE,
   event_type TEXT NOT NULL,
   payload_json TEXT,
@@ -243,4 +241,4 @@ CREATE TABLE IF NOT EXISTS worker_heartbeat (
   host TEXT,
   status TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);\n
+);
