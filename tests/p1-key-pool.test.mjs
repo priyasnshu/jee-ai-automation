@@ -141,7 +141,7 @@ test('quota reset formatter is cached and repeated health probes have bounded RS
     const constructionsAfterWarmup = formatterConstructions;
     const rssBeforeRepeatedCalls = process.memoryUsage().rss;
     for (let i = 0; i < 200; i += 1) {
-      getAiHealth();
+      await getAiHealth();
       nextQuotaReset(new Date(), otherTimezone);
     }
     const rssAfterRepeatedCalls = process.memoryUsage().rss;
