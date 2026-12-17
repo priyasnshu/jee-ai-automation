@@ -5,10 +5,15 @@ import { Stream } from 'node:stream';
 import { env } from '../config/env.js';
 import { redactSecrets } from '../utils/crypto.js';
 
-const knownEnvSecrets = String(env.GEMINI_API_KEYS || '').replaceAll(String.fromCharCode(10), ',').split(',').concat(env.GEMINI_API_KEY || '').filter(value => value.length >= 8);
+export const knownEnvSecrets = [...new Set([
+  ...String(env.GEMINI_API_KEYS || '').replaceAll(String.fromCharCode(10), ',').split(','),
+  env.GEMINI_API_KEY || '',
+  ...Array.from({ length: 10 }, (_, index) => env[`GEMINI_API_KEY_${index + 1}`] || '')
+].map(value => value.trim()).filter(value => value.length >= 8))];
 const secretPaths = [
   'req.headers.authorization','req.headers.cookie','password','token','apiKey',
-  'api_key','key','encrypted_key','secret','botToken','GEMINI_API_KEY','GEMINI_API_KEYS'
+  'api_key','key','encrypted_key','secret','botToken','GEMINI_API_KEY','GEMINI_API_KEYS',
+  ...Array.from({ length: 10 }, (_, index) => `GEMINI_API_KEY_${index + 1}`)
 ];
 
 function isTransportObject(value) {

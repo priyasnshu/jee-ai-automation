@@ -19,9 +19,13 @@ const GLOBAL_FAILURE_THRESHOLD = 12;
 const GLOBAL_COOLDOWN_MS = 30_000;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-function envKeys() {
-  return String(env.GEMINI_API_KEYS || '').split(/[\n,]+/).map(value => value.trim()).filter(Boolean)
-    .concat(env.GEMINI_API_KEY ? [env.GEMINI_API_KEY.trim()] : []).filter(Boolean);
+export function envKeys() {
+  const numbered = Array.from({ length: 10 }, (_, index) => env[`GEMINI_API_KEY_${index + 1}`] || '');
+  return [...new Set([
+    ...String(env.GEMINI_API_KEYS || '').split(/[\\n,]+/),
+    env.GEMINI_API_KEY || '',
+    ...numbered
+  ].map(value => String(value).trim()).filter(Boolean))];
 }
 const dayBucketFormatters = new Map();
 function dayBucket(date = new Date(), timeZone = env.AI_QUOTA_RESET_TZ) {

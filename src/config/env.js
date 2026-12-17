@@ -11,6 +11,7 @@ const schema = z.object({
  SESSION_SECRET: z.string().min(32), SESSION_TTL_HOURS: num(12), REMEMBER_ME_TTL_DAYS: num(30),
  ADMIN_EMAIL: z.string().email(), ADMIN_PASSWORD: z.string().optional().default(''),
  GEMINI_API_KEY: z.string().optional().default(''), GEMINI_API_KEYS: z.string().optional().default(''),
+ ...Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`GEMINI_API_KEY_${index + 1}`, z.string().optional().default('')])) ,
  GEMINI_MODEL: z.string().optional().default(''), GEMINI_MODEL_CHAIN: z.string().optional().default(''),
  GEMINI_VISION_MODEL: z.string().optional().default(''),
  AI_ENCRYPTION_SECRET: z.string().optional().default(''), KEY_ENCRYPTION_SECRET: z.string().optional().default(''),

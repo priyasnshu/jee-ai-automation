@@ -44,7 +44,7 @@ export function createApp() {
     res.json({
       phase: 3, mockExternalServices: env.MOCK_EXTERNAL_SERVICES,
       features: { aiRouter:true,pdfQuestions:true,pdfCompilation:env.ENABLE_PDF_COMPILATION,
-        multimodalVision:Boolean((env.GEMINI_API_KEY || env.GEMINI_API_KEYS) && (env.GEMINI_VISION_MODEL || env.GEMINI_MODEL || env.GEMINI_MODEL_CHAIN.length)),
+        multimodalVision:Boolean(([env.GEMINI_API_KEY, env.GEMINI_API_KEYS, ...Array.from({ length: 10 }, (_, index) => env[`GEMINI_API_KEY_${index + 1}`])].some(value => Boolean(String(value || '').trim()))) && (env.GEMINI_VISION_MODEL || env.GEMINI_MODEL || env.GEMINI_MODEL_CHAIN.length)),
         independentVisionVerification:secondaryVerifierStatus().configured,scientificDiagramRouting:true,strictPdfAudit:true,
         telegramDelivery:false,polls:false,formulaSheets:false,notes:false,jeeNews:false,googleDocs:false },
       limits:{maxPdfCount:env.MAX_PDF_COUNT,maxPdfSizeMb:env.MAX_PDF_SIZE_MB,maxQuestions:env.MAX_QUESTIONS,
