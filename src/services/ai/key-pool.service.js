@@ -22,7 +22,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export function envKeys() {
   const numbered = Array.from({ length: 10 }, (_, index) => env['GEMINI_API_KEY_' + (index + 1)] || '');
   return [...new Set([
-    ...String(env.GEMINI_API_KEYS || '').split(/[\\n,]+/),
+    ...String(env.GEMINI_API_KEYS || '').split(/[\n,]+/),
     env.GEMINI_API_KEY || '',
     ...numbered
   ].map(value => String(value).trim()).filter(Boolean))];
