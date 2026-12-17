@@ -142,7 +142,7 @@ export async function dbTransaction(asyncFn) {
 export async function runMigrations() {
   const dir = path.resolve(process.cwd(), postgres ? 'src/database/migrations-pg' : 'src/database/migrations');
   const files = fs.readdirSync(dir).filter(file => file.endsWith('.sql')).sort();
-  await dbExec('CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+  await dbExec(postgres\n    ? 'CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)'\n    : 'CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
   const applied = new Set((await dbAll('SELECT id FROM schema_migrations')).map(row => row.id));
   for (const file of files) {
     if (applied.has(file)) continue;
