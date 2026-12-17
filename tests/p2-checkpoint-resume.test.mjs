@@ -35,7 +35,7 @@ test('crash after batch 2 resumes at first incomplete unit without duplicate eff
  const runBatch=async(batch)=>{
   const pages=[{pageNumber:batch,text:'fixture page '+batch}];
   const hash=await checkpoint.computePageBatchHash(pages,{promptVersion:'extract-v1',model:'mock'});
-  return checkpoint.runIdempotentUnit({executionId,fileId,pageBatchKey:'batch-'+batch,stage:'pass_1',promptVersion:'extract-v1',model:'mock',cacheKey:hash,
+  return await checkpoint.runIdempotentUnit({executionId,fileId,pageBatchKey:'batch-'+batch,stage:'pass_1',promptVersion:'extract-v1',model:'mock',cacheKey:hash,
    execute:async()=>{aiCalls++;return {raw:{batch},parsed:{batch}};},
    persist:parsed=>db.prepare('INSERT OR IGNORE INTO checkpoint_test_effects(batch_key) VALUES(?)').run('batch-'+parsed.batch)});
  };
