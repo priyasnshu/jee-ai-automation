@@ -236,7 +236,7 @@ test('embedded workers lazy-load job handlers and run at concurrency one', () =>
   assert.match(worker, /await import\('\.\.\/services\/pdf\/pipeline\.js'\)/);
   assert.match(worker, /await import\('\.\.\/services\/questions\/processing\.js'\)/);
   assert.match(worker, /const automationConcurrency = embeddedWorker \? 1 : 2/);
-  assert.match(worker, /const pdfConcurrency = embeddedWorker \? 1 : getAiConcurrency\(\)/);
+  assert.match(worker, /const pdfConcurrency = embeddedWorker \? 1 : (?:await )?getAiConcurrency\(\)/);
 });
 
 test('BullMQ queues are instantiated on demand and only active queues are closed', () => {
