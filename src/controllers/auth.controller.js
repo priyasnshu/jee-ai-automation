@@ -16,7 +16,7 @@ export async function login(req, res) {
   const user = await authenticateUser(parsed.data.email, parsed.data.password);
   if (!user) return res.status(401).json({ error: 'invalid_credentials', message: 'Invalid email or password.' });
 
-  const session = createSession(user.id, parsed.data.rememberMe);
+  const session = await createSession(user.id, parsed.data.rememberMe);
   res.cookie(SESSION_COOKIE, session.token, {
     httpOnly: true,
     sameSite: 'strict',
@@ -28,8 +28,8 @@ export async function login(req, res) {
   res.json({ user: { id: user.id, email: user.email, displayName: user.display_name }, csrfToken: session.csrfToken, authRequired: env.AUTH_REQUIRED });
 }
 
-export function logout(req, res) {
-  destroySession(req.cookies?.[SESSION_COOKIE]);
+export async function logout(req, res) {
+  await destroySession(req.cookies?.[SESSION_COOKIE]);
   res.clearCookie(SESSION_COOKIE, { httpOnly: true, sameSite: 'strict', secure: isProduction, path: '/' });
   res.json({ ok: true });
 }
