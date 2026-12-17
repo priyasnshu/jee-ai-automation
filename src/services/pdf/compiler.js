@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { env } from '../../config/env.js';
-import { getDb } from '../../database/index.js';
+import { dbGet, dbAll, dbRun } from '../../database/index.js';
 import { internalId } from '../../utils/ids.js';
 import { safeJsonParse, json } from '../../utils/json.js';
 import { isPdfFile } from '../../utils/files.js';
@@ -30,12 +30,11 @@ async function renderHtmlToPdf(htmlPath, pdfPath) {
 export async function compileUnifiedPdf({ executionId, includeAnswerKey = true, questionStatuses = ['verified'], draftWatermark = false, answerKeyOnly = false, title = 'JEE Question Paper', artifactSuffix = '', outputDir = path.resolve(process.cwd(), 'storage/generated') } = {}) {
   if (!executionId) throw new TypeError('executionId is required.');
   if (!env.ENABLE_PDF_COMPILATION) throw new Error('PDF compilation is disabled by configuration.');
-  const db = getDb();
-  const execution = db.prepare('SELECT id FROM executions WHERE id=?').get(executionId);
+  const execution = await dbGet('SELECT id FROM executions WHERE id=?', [executionId]);
   if (!execution) throw new Error('EXECUTION_NOT_FOUND');
   const statuses = Array.isArray(questionStatuses) && questionStatuses.length ? questionStatuses : ['verified'];
-  const questions = db.prepare(`SELECT * FROM questions WHERE execution_id=? AND status IN (${statuses.map(() => '?').join(',')}) ORDER BY COALESCE(source_page_start,source_page,2147483647), rowid`).all(executionId, ...statuses);
-  const diagramRows = db.prepare(`SELECT * FROM diagrams WHERE execution_id=? ORDER BY created_at,rowid`).all(executionId);
+  const questions = await dbAll(`SELECT * FROM questions WHERE execution_id=? AND status IN (${statuses.map(() => '?').join(',')}) ORDER BY COALESCE(source_page_start,source_page,2147483647), id`, [executionId, ...statuses]);
+  const diagramRows = await dbAll(`SELECT * FROM diagrams WHERE execution_id=? ORDER BY created_at, id`, [executionId]);
   const threshold = env.DIAGRAM_APPROVAL_THRESHOLD;
   const questionIds = new Set(questions.map(question => question.id));
   const eligibleRows = diagramRows.filter(diagram => diagram.question_id && questionIds.has(diagram.question_id));
@@ -84,7 +83,7 @@ export async function compileUnifiedPdf({ executionId, includeAnswerKey = true, 
   const bytes = await fs.readFile(pdfPath);
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   const info = { ...manifest, renderer, sha256, generatedAt: new Date().toISOString() };
-  db.prepare(`INSERT INTO compiled_pdfs (id,execution_id,file_path,html_path,sha256,page_count,question_count,diagram_count,manifest_json,qa_status)
-    VALUES (?,?,?,?,?,0,?,?,?,'pending')`).run(id, executionId, pdfPath, htmlPath, sha256, questions.length, approved.length, json(info));
+  await dbRun(`INSERT INTO compiled_pdfs (id,execution_id,file_path,html_path,sha256,page_count,question_count,diagram_count,manifest_json,qa_status)
+    VALUES (?,?,?,?,?,0,?,?,?,'pending')`, [id, executionId, pdfPath, htmlPath, sha256, questions.length, approved.length, json(info)]);
   return { id, executionId, pdfPath, htmlPath, sha256, renderer, questionCount: questions.length, diagramCount: approved.length, manifest: info };
 }
