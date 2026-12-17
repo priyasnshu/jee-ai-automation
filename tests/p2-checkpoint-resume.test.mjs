@@ -16,7 +16,7 @@ before(async()=>{
  process.env.MOCK_EXTERNAL_SERVICES='true';
  process.env.GEMINI_API_KEY='';
  const database=await import('../src/database/index.js');
- database.runMigrations();db=database.getDb();
+ await database.runMigrations();db=database.getDb();
  checkpoint=await import('../src/services/pdf/checkpoint.service.js');
  ({estimatePdfProcessing}=await import('../src/services/pdf/estimator.service.js'));
  userId='p2-user';fileId='p2-file';executionId='p2-execution';
@@ -26,7 +26,7 @@ before(async()=>{
  db.exec('CREATE TABLE checkpoint_test_effects(batch_key TEXT PRIMARY KEY)');
 });
 after(async()=>{
- try{const {closeDb}=await import('../src/database/index.js');closeDb();}catch{}
+ try{const {closeDb}=await import('../src/database/index.js');await closeDb();}catch{}
  if(tempDir)await fs.rm(tempDir,{recursive:true,force:true});
 });
 
@@ -44,7 +44,7 @@ test('crash after batch 2 resumes at first incomplete unit without duplicate eff
  for(let batch=1;batch<=4;batch++)await runBatch(batch);
  assert.equal(aiCalls,4,'completed batches 1-2 must not call the model again');
  assert.equal(db.prepare('SELECT COUNT(*) n FROM checkpoint_test_effects').get().n,4,'each completed batch must persist one effect');
- assert.deepEqual(checkpoint.checkpointStats(executionId).find(row=>row.status==='completed')?.count,4);
+ assert.deepEqual((await checkpoint.checkpointStats(executionId)).find(row=>row.status==='completed')?.count,4);
 });
 
 test('content-addressed cache reuses identical content and invalidates prompt/model changes',async()=>{
