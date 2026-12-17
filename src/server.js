@@ -42,18 +42,21 @@ const shutdown = async signal => {
   logger.info({ signal }, 'API server shutting down');
 
   server.close(async error => {
-    try {
-      if (embeddedWorker) {
-        await closeAutomationWorker();
-        await closeQueues();
-      }
-      await closeRedis();
-      await closeDb();
-      process.exit(error ? 1 : 0);
-    } catch (shutdownError) {
+    let shutdownError = error;
+    const closeSteps = [
+      ...(embeddedWorker ? [closeAutomationWorker, closeQueues] : []),
+      closeRedis,
+      closeDb
+    ];
+    for (const closeStep of closeSteps) {
+      try { await closeStep(); }
+      catch (closeFailure) { shutdownError ||= closeFailure; }
+    }
+    if (shutdownError) {
       logger.error({ err: shutdownError }, 'API server shutdown failed');
       process.exit(1);
     }
+    process.exit(0);
   });
 };
 
