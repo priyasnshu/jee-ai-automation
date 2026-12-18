@@ -19,6 +19,21 @@ test('printable HTML defaults to question-only A4 textbook layout', () => {
  assert.match(html,/<strong>\(A\)<\/strong>/);
  assert.equal((html.match(/<strong>\(A\)<\/strong>/g)||[]).length,1);
 });
+test('bare LaTeX options render with KaTeX, prose latex is suppressed, and crop images stay in figures', () => {
+ const html=buildPrintableHtml({
+  items:[
+   {id:'math-options',question_text:'Choose the correct expression.',options:['\\frac{g\\sqrt{3}}{r}','1/\\sqrt{3}']},
+   {id:'prose-latex',question_text:'The object moves with constant acceleration through the entire interval.',latex_text:'The object moves with constant acceleration through the entire interval.'},
+   {id:'image-diagram',question_text:'Refer to the figure.',diagram_id:'crop-1'}
+  ],
+  svgByDiagramId:{'crop-1':'<img src="data:image/png;base64,aGVsbG8=" alt="Question diagram" />'}
+ });
+ assert.match(html,/class="katex"/);
+ assert.doesNotMatch(html,/\\frac|\\sqrt/);
+ assert.equal((html.match(/class="latex-display"/g)||[]).length,0);
+ assert.ok(html.includes('<figure class="q-fig"><img src="data:image/png;base64,aGVsbG8=" alt="Question diagram" /></figure>'));
+});
+
 test('answer key remains opt-in for HTML and enabled by default for pure-node PDF', () => {
  const item={id:'q2',question_text:'Question',answer:'42',solution_text:'Worked solution'};
  const html=buildPrintableHtml({items:[item],includeAnswerKey:true});

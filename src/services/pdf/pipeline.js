@@ -243,9 +243,12 @@ async function processPdfQuestionsExecutionInternal({executionId}){
       modelsUsed,
       compileFn:async({draftWatermark,round,finalWatermarked})=>{
         const suffix=finalWatermarked?'release-final':'release-r'+round;
-        const appendix=await compileUnifiedPdf({executionId,includeAnswerKey:false,questionStatuses:['needs_review','source_error_suspected'],draftWatermark:false,title:'Needs Review Appendix',artifactSuffix:'needs-review-r'+round});
+        const appendix=await compileUnifiedPdf({executionId,includeAnswerKey:false,questionStatuses:['needs_review','source_error_suspected'],includeFallbackDiagrams:true,draftWatermark:false,title:'Needs Review Appendix',artifactSuffix:'needs-review-r'+round});
         const answerKey=await compileUnifiedPdf({executionId,includeAnswerKey:true,answerKeyOnly:true,questionStatuses:['verified'],draftWatermark,title:'Verified Answer Key',artifactSuffix:'answer-key-'+round});
-        const main=await compileUnifiedPdf({executionId,includeAnswerKey:false,questionStatuses:['verified'],draftWatermark,artifactSuffix:suffix});
+        const compileQuestions=initialQuestions.length ? initialQuestions : await loadQuestions();
+        const verifiedCount=compileQuestions.filter(question=>question.status==='verified').length;
+        const mainStatuses=verifiedCount>0?['verified']:['verified','needs_review'];
+        const main=await compileUnifiedPdf({executionId,includeAnswerKey:false,questionStatuses:mainStatuses,includeFallbackDiagrams:verifiedCount===0,draftWatermark,artifactSuffix:suffix});
         return {...main,questions:await loadQuestions(),census,needsReviewPdfPath:appendix.pdfPath,answerKeyPath:answerKey.pdfPath};
       },
       auditFn:async({compiled:artifact})=>auditCompiledPdf({executionId,compiledPdfId:artifact.id}),

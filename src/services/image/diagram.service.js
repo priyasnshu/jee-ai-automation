@@ -111,16 +111,20 @@ export async function generateDiagram({ executionId, question, diagramType, reas
   await fs.writeFile(filePath, final.svg, { encoding: 'utf8', mode: 0o600 });
   await fs.rm(previewPath, { force: true }).catch(() => {});
   let diagramV2;
-  const figureRef = typeof question.figure_ref === 'string'
+  const primaryFigureRef = typeof question.figure_ref === 'string'
     ? (() => { try { return JSON.parse(question.figure_ref); } catch { return null; } })()
     : (question.figure_ref ?? (() => { try { return JSON.parse(question.figure_ref_json || 'null'); } catch { return null; } })());
+  const figureRefs = parseLabelArray(question.figure_refs_json);
+  const figureRef = (Array.isArray(primaryFigureRef?.box_2d) && primaryFigureRef.box_2d.length === 4
+    ? primaryFigureRef
+    : figureRefs.find(ref => Array.isArray(ref?.box_2d) && ref.box_2d.length === 4)) ?? primaryFigureRef;
   const sourceRecord = question.source_file_id ? await dbGet('SELECT relative_path FROM uploaded_files WHERE id=?', [question.source_file_id]) : null;
   const sourcePdfValue = question.source_pdf_path ?? sourceRecord?.relative_path;
   const sourcePdfPath = sourcePdfValue ? path.resolve(process.cwd(), sourcePdfValue) : null;
   if (figureRef?.box_2d && sourcePdfPath) {
     diagramV2 = await generateDiagramV2({
       sourcePdfPath,
-      pageNumber: Number(question.source_page || 1),
+      pageNumber: Number(figureRef?.page || question.source_page_start || question.source_page || 1),
       figureRef,
       requiredLabels: diagramRequiredLabels,
       ocrLabels,

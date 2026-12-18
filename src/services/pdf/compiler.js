@@ -27,12 +27,13 @@ async function renderHtmlToPdf(htmlPath, pdfPath) {
   } finally { await browser?.close().catch(() => {}); }
 }
 
-export async function compileUnifiedPdf({ executionId, includeAnswerKey = false, questionStatuses = ['verified'], draftWatermark = false, answerKeyOnly = false, title = '', subtitle = '', kicker = '', artifactSuffix = '', outputDir = path.resolve(process.cwd(), 'storage/generated') } = {}) {
+export async function compileUnifiedPdf({ executionId, includeAnswerKey = false, questionStatuses = ['verified'], includeFallbackDiagrams, draftWatermark = false, answerKeyOnly = false, title = '', subtitle = '', kicker = '', artifactSuffix = '', outputDir = path.resolve(process.cwd(), 'storage/generated') } = {}) {
   if (!executionId) throw new TypeError('executionId is required.');
   if (!env.ENABLE_PDF_COMPILATION) throw new Error('PDF compilation is disabled by configuration.');
   const execution = await dbGet('SELECT id, topic, chapter FROM executions WHERE id=?', [executionId]);
   if (!execution) throw new Error('EXECUTION_NOT_FOUND');
   const statuses = Array.isArray(questionStatuses) && questionStatuses.length ? questionStatuses : ['verified'];
+  const fallbackDiagramsEnabled = includeFallbackDiagrams ?? statuses.includes('needs_review');
   const questions = await dbAll(`SELECT q.* FROM questions q LEFT JOIN uploaded_files f ON f.id=q.source_file_id WHERE q.execution_id=? AND q.status IN (${statuses.map(() => '?').join(',')}) ORDER BY COALESCE(f.created_at, q.created_at), COALESCE(q.source_page_start, q.source_page, 2147483647), q.id`, [executionId, ...statuses]);
   const cleanTitle = title || `${execution.chapter || execution.topic || 'JEE'} — Question Bank`;
   const diagramRows = await dbAll(`SELECT * FROM diagrams WHERE execution_id=? ORDER BY created_at, id`, [executionId]);
@@ -53,9 +54,36 @@ export async function compileUnifiedPdf({ executionId, includeAnswerKey = false,
     const source = await fs.readFile(path.resolve(diagram.svg_path), 'utf8');
     svgByDiagramId[diagram.id] = sanitizeSvg(source);
   }
+  const fallbackByQuestion = new Map();
+  if (fallbackDiagramsEnabled) {
+    for (const diagram of eligibleRows) {
+      if (!approvedByQuestion.has(diagram.question_id)) fallbackByQuestion.set(diagram.question_id, diagram);
+    }
+  }
+  for (const diagram of fallbackByQuestion.values()) {
+    const cropPath = diagram.cleaned_crop_path || diagram.crop_path;
+    if (cropPath) {
+      try {
+        const crop = await fs.readFile(path.resolve(cropPath));
+        svgByDiagramId[diagram.id] = '<img src="data:image/png;base64,' + crop.toString('base64') + '" alt="Question diagram" />';
+        continue;
+      } catch { /* Fall back to the SVG when a crop is missing or unreadable. */ }
+    }
+    if (diagram.svg_path) {
+      try {
+        svgByDiagramId[diagram.id] = sanitizeSvg(await fs.readFile(path.resolve(diagram.svg_path), 'utf8'));
+      } catch { /* No usable fallback diagram is available. */ }
+    }
+  }
   const items = questions.map(q => {
-    const diagram = approvedByQuestion.get(q.id);
-    return { ...q, statement_plain: latexToUnicode(q.latex_text || q.question_text || ''), options: safeJsonParse(q.options_json, []), diagram_id: diagram?.id ?? null, diagram_svg_path: diagram?.svg_path ?? null };
+    const preferredStem = [q.statement_plain, q.question_text]
+      .filter(value => typeof value === 'string' && value.trim())
+      .sort((a, b) => b.trim().length - a.trim().length)[0] || q.latex_text || '';
+    const hasMathDelimiters = String(preferredStem).includes('$') || String(preferredStem).includes('\\(');
+    const statement = hasMathDelimiters ? preferredStem : latexToUnicode(preferredStem);
+    const diagram = approvedByQuestion.get(q.id) || fallbackByQuestion.get(q.id);
+    const hasEmbeddedDiagram = diagram && Object.prototype.hasOwnProperty.call(svgByDiagramId, diagram.id);
+    return { ...q, statement_plain: statement, options: safeJsonParse(q.options_json, []), diagram_id: hasEmbeddedDiagram ? diagram.id : null, diagram_svg_path: diagram?.svg_path ?? null };
   });
   const markers = questions.map(q => `QUESTION_MARKER:${q.id}`);
   const manifest = {
