@@ -10,8 +10,9 @@ export function classifyGeminiError(error) {
     return /per.?day|daily|requests.?per.?day|rpd/.test(message + quotaText) ? 'quota_day' : 'quota_minute';
   }
   if ([400,401,403].includes(status)) return 'invalid_key';
-  if (status === 503 || status === 500 || status === 408 || error?.code === 'ETIMEDOUT' ||
-      /timeout|econnreset|enotfound|eai_again|socket|temporar|unavailable|overload/.test(message)) return 'transient';
+  if (status === 504 || status === 503 || status === 500 || status === 408 ||
+      error?.code === 'ETIMEDOUT' || error?.code === 'DEADLINE_EXCEEDED' ||
+      /deadline_exceeded|timeout|econnreset|enotfound|eai_again|socket|temporar|unavailable|overload/.test(message)) return 'transient';
   if (/safety|blocked|prohibited/.test(message) || error?.code === 'AI_SAFETY_BLOCK') return 'safety';
   if (error?.code === 'AI_JSON_PARSE_ERROR' || error?.code === 'AI_RESPONSE_EMPTY') return 'malformed_json';
   return 'other';
