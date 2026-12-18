@@ -100,21 +100,21 @@ export async function geminiVisionStructuredJson({ prompt, imagePaths, responseS
   const models = modelChain(model);
   const request = async ({key,model:selected}) => {
     if (testTransport) return testTransport({key,model:selected,prompt,contents:[{role:'user',parts}],responseSchema});
-    const ai = new GoogleGenAI({apiKey:key,httpOptions:{timeout:60_000}});
+    const ai = new GoogleGenAI({apiKey:key,httpOptions:{timeout:120_000}});
     return ai.models.generateContent({model:selected,contents:[{role:'user',parts}],config:{responseMimeType:'application/json',responseSchema}});
   };
   let response;
   try {
-    response = await runWithKeyPool({models,request});
+    response = await runWithKeyPool({models,request,timeoutMs:120_000});
     return parseJson(response,'Gemini vision');
   } catch (error) {
     if (!['AI_SAFETY_BLOCK','AI_JSON_PARSE_ERROR','AI_RESPONSE_EMPTY'].includes(error?.code)) throw error;
     const retryParts = [{text:`${prompt}\n\nReturn exactly one valid JSON object matching the schema. Do not use markdown fences.`},...parts.slice(1)];
     response = await runWithKeyPool({models,request:async({key,model:selected})=>{
       if (testTransport) return testTransport({key,model:selected,prompt:retryParts[0].text,contents:[{role:'user',parts:retryParts}],responseSchema});
-      const ai=new GoogleGenAI({apiKey:key,httpOptions:{timeout:60_000}});
+      const ai=new GoogleGenAI({apiKey:key,httpOptions:{timeout:120_000}});
       return ai.models.generateContent({model:selected,contents:[{role:'user',parts:retryParts}],config:{responseMimeType:'application/json',responseSchema}});
-    }});
+    },timeoutMs:120_000});
     return parseJson(response,'Gemini vision',true);
   }
 }
