@@ -22,18 +22,19 @@ async function renderHtmlToPdf(htmlPath, pdfPath) {
     await page.goto(`file://${path.resolve(htmlPath)}`, { waitUntil: 'load', timeout: 30000 });
     await page.emulateMedia({ media: 'print' });
     await page.evaluate(() => document.fonts.ready);
-    await page.pdf({ path: pdfPath, format: 'A4', printBackground: true, preferCSSPageSize: true, margin: { top: '18mm', right: '18mm', bottom: '18mm', left: '18mm' } });
+    await page.pdf({ path: pdfPath, format: 'A4', printBackground: true, preferCSSPageSize: true, margin: { top: '0', right: '0', bottom: '0', left: '0' } });
     return 'playwright';
   } finally { await browser?.close().catch(() => {}); }
 }
 
-export async function compileUnifiedPdf({ executionId, includeAnswerKey = true, questionStatuses = ['verified'], draftWatermark = false, answerKeyOnly = false, title = 'JEE Question Paper', artifactSuffix = '', outputDir = path.resolve(process.cwd(), 'storage/generated') } = {}) {
+export async function compileUnifiedPdf({ executionId, includeAnswerKey = false, questionStatuses = ['verified'], draftWatermark = false, answerKeyOnly = false, title = '', subtitle = '', kicker = '', artifactSuffix = '', outputDir = path.resolve(process.cwd(), 'storage/generated') } = {}) {
   if (!executionId) throw new TypeError('executionId is required.');
   if (!env.ENABLE_PDF_COMPILATION) throw new Error('PDF compilation is disabled by configuration.');
-  const execution = await dbGet('SELECT id FROM executions WHERE id=?', [executionId]);
+  const execution = await dbGet('SELECT id, topic, chapter FROM executions WHERE id=?', [executionId]);
   if (!execution) throw new Error('EXECUTION_NOT_FOUND');
   const statuses = Array.isArray(questionStatuses) && questionStatuses.length ? questionStatuses : ['verified'];
-  const questions = await dbAll(`SELECT * FROM questions WHERE execution_id=? AND status IN (${statuses.map(() => '?').join(',')}) ORDER BY COALESCE(source_page_start,source_page,2147483647), id`, [executionId, ...statuses]);
+  const questions = await dbAll(`SELECT q.* FROM questions q LEFT JOIN uploaded_files f ON f.id=q.source_file_id WHERE q.execution_id=? AND q.status IN (${statuses.map(() => '?').join(',')}) ORDER BY COALESCE(f.created_at, q.created_at), COALESCE(q.source_page_start, q.source_page, 2147483647), q.id`, [executionId, ...statuses]);
+  const cleanTitle = title || `${execution.chapter || execution.topic || 'JEE'} — Question Bank`;
   const diagramRows = await dbAll(`SELECT * FROM diagrams WHERE execution_id=? ORDER BY created_at, id`, [executionId]);
   const threshold = env.DIAGRAM_APPROVAL_THRESHOLD;
   const questionIds = new Set(questions.map(question => question.id));
@@ -68,7 +69,7 @@ export async function compileUnifiedPdf({ executionId, includeAnswerKey = true, 
   const suffix = artifactSuffix ? '-' + String(artifactSuffix).replace(/[^a-z0-9_-]/gi, '') : '';
   const htmlPath = path.join(outDir, `${id}${suffix}.html`);
   const pdfPath = path.join(outDir, `${id}${suffix}.pdf`);
-  const html = buildPrintableHtml({ title, subtitle: `Execution ${executionId}`, items, svgByDiagramId, includeAnswerKey, draftWatermark, answerKeyOnly });
+  const html = buildPrintableHtml({ title: cleanTitle, subtitle, kicker, items, svgByDiagramId, includeAnswerKey, draftWatermark, answerKeyOnly });
   await fs.writeFile(htmlPath, html, { encoding: 'utf8', mode: 0o600 });
   let renderer = 'playwright';
   try { await renderHtmlToPdf(htmlPath, pdfPath); }
@@ -77,7 +78,7 @@ export async function compileUnifiedPdf({ executionId, includeAnswerKey = true, 
     renderer = 'pure-node';
     logger.warn({ err: error, executionId }, 'Chromium PDF rendering unavailable; using pure-Node PDF fallback');
     const pdfItems = items.map(item => ({ ...item, solution_text: item.solution_text }));
-    await fs.writeFile(pdfPath, buildPureNodePdf({ title, subtitle: `Execution ${executionId}`, items: pdfItems, includeAnswerKey, draftWatermark, answerKeyOnly }), { mode: 0o600 });
+    await fs.writeFile(pdfPath, buildPureNodePdf({ title: cleanTitle, subtitle, items: pdfItems, includeAnswerKey, draftWatermark, answerKeyOnly }), { mode: 0o600 });
   }
   if (!(await isPdfFile(pdfPath))) throw new Error('PDF_COMPILATION_OUTPUT_INVALID');
   const bytes = await fs.readFile(pdfPath);

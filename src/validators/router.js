@@ -23,7 +23,8 @@ export const RouterRequestSchema = z.object({
   requestedCount: z.number().int().positive().max(1000).nullable().optional().default(null),
   publishToTelegram: z.boolean().optional(),
   createGoogleDoc: z.boolean().optional(),
-  fileIds: z.array(z.string()).max(20).optional().default([]),
+  fileIds: z.array(z.string()).max(30).optional().default([]),
+  questionsOnly: z.boolean().optional().default(true),
   slowMode: z.boolean().optional().default(false),
   totalPages: z.number().int().positive().max(100000).optional()
 });

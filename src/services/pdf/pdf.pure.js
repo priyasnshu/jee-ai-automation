@@ -50,7 +50,7 @@ function pdfDocument(pages, draftWatermark = false) {
   output += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(output, 'ascii');
 }
-function itemLines(item, index) {
+function itemLines(item, index, includeAnswerKey = true) {
   const questionId = item.id ?? item.question_id ?? item.questionId ?? `item-${index + 1}`;
   const questionText = latexToUnicode(item.statement_plain ?? item.question_text ?? item.questionText ?? item.text ?? '');
   const lines = [`QUESTION_MARKER:${questionId}`, `${index + 1}. ${item.question_number ?? item.questionNumber ?? 'Question'}: ${questionText}`];
@@ -59,14 +59,14 @@ function itemLines(item, index) {
   for (const sub of subquestions) lines.push(`  ${sub.label ?? ''} ${latexToUnicode(sub.question_text ?? '')}`);
   const options = Array.isArray(item.options) ? item.options : (() => { try { return JSON.parse(item.options_json || '[]'); } catch { return []; } })();
   for (const option of options) lines.push(`   ${latexToUnicode(typeof option === 'object' ? option.label ?? option.text ?? JSON.stringify(option) : option)}`);
-  if (item.solution_text || item.solution) lines.push(`Solution: ${latexToUnicode(item.solution_text ?? item.solution)}`);
+  if (includeAnswerKey && (item.solution_text || item.solution)) lines.push(`Solution: ${latexToUnicode(item.solution_text ?? item.solution)}`);
   return lines.flatMap(line => wrap(line));
 }
 export function buildPureNodePdf({ title = 'Question Paper', subtitle = '', items = [], includeAnswerKey = true, draftWatermark = false, answerKeyOnly = false } = {}) {
   if (!Array.isArray(items)) throw new TypeError('items must be an array.');
   const pages = []; let page = [normalizeMathForAsciiPdf(title), normalizeMathForAsciiPdf(subtitle), ''];
   for (const [index, item] of (answerKeyOnly ? [] : items).entries()) {
-    const lines = itemLines(item, index);
+    const lines = itemLines(item, index, includeAnswerKey);
     if (page.length + lines.length > 56) { pages.push(page); page = [`${title} (continued)`, '']; }
     page.push(...lines, '');
   }
@@ -106,7 +106,7 @@ function renderLatexField(value) {
   const wrapped = /^\s*(?:\$\$[\s\S]*\$\$|\$[^$\n]+\$|\\\[[\s\S]*\\\]|\\\([\s\S]*\\\))\s*$/.test(source);
   return wrapped ? renderMathText(source) : renderLatexExpression(source, true);
 }
-export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', items = [], svgByDiagramId = {}, includeAnswerKey = true, draftWatermark = false, answerKeyOnly = false } = {}) {
+export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', kicker = '', items = [], svgByDiagramId = {}, includeAnswerKey = false, draftWatermark = false, answerKeyOnly = false } = {}) {
   if (!Array.isArray(items)) throw new TypeError('items must be an array.');
   const katexCss = 'file://' + path.resolve(process.cwd(), 'node_modules/katex/dist/katex.min.css');
   const body = (answerKeyOnly ? [] : items).map((item, i) => {
@@ -114,17 +114,26 @@ export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', it
     const diagram = id && svgByDiagramId[id] ? String(svgByDiagramId[id]) : '';
     const options = Array.isArray(item.options) ? item.options : (() => { try { return JSON.parse(item.options_json || '[]'); } catch { return []; } })();
     const subquestions = Array.isArray(item.subquestions) ? item.subquestions : (() => { try { return JSON.parse(item.subquestions_json || '[]'); } catch { return []; } })();
-    const subquestionHtml = subquestions.map(sub => '<li><strong>' + escapeHtml(sub.label ?? '') + '</strong> ' + renderMathText(sub.question_text ?? '') + '</li>').join('');
-    const optionHtml = options.map(option => '<li>' + renderMathText(typeof option === 'object' ? option.text ?? option.label ?? '' : option) + '</li>').join('');
+    const subquestionHtml = subquestions.length ? '<ol class="subparts">' + subquestions.map(sub => '<li>' + renderMathText(sub.question_text ?? sub.text ?? sub.label ?? '') + '</li>').join('') + '</ol>' : '';
+    const optionHtml = options.length ? '<ol class="options">' + options.map((option, index) => {
+      const raw = String(typeof option === 'object' ? option.text ?? option.label ?? '' : option);
+      const prefix = raw.match(/^\s*(?:\(([A-D])\)|([A-D])[\.)])\s*/i);
+      const explicit = typeof option === 'object' && option.label ? String(option.label).replace(/[().]/g, '').trim().toUpperCase() : '';
+      const label = (explicit || prefix?.[1] || prefix?.[2] || 'ABCD'[index] || String(index + 1)).toUpperCase();
+      const text = prefix ? raw.slice(prefix[0].length) : raw;
+      return '<li><strong>(' + escapeHtml(label) + ')</strong><span>' + renderMathText(text) + '</span></li>';
+    }).join('') + '</ol>' : '';
     const latexHtml = item.latex_text ? '<div class="latex-display">' + renderLatexField(item.latex_text) + '</div>' : '';
-    const noteHtml = item.status === 'source_error_suspected' && item.source_error_note
-      ? '<aside class="source-error-note"><strong>Source answer discrepancy:</strong> ' + renderMathText(item.source_error_note) + '</aside>' : '';
-    const questionText = item.question_text ?? item.questionText ?? item.text ?? '';
-    return '<article class="question"><span class="question-marker">QUESTION_MARKER:' + escapeHtml(item.id ?? item.question_id ?? item.questionId ?? ('item-' + (i + 1))) + '</span><h2>' + (i + 1) + '. ' + escapeHtml(item.question_number ?? item.questionNumber ?? '') + '</h2><p>' + renderMathText(questionText) + '</p>' + latexHtml + '<ul>' + optionHtml + subquestionHtml + '</ul>' + noteHtml + (diagram ? '<div class="diagram">' + diagram + '</div>' : '') + '</article>';
+    const noteHtml = includeAnswerKey && item.status === 'source_error_suspected' && item.source_error_note ? '<aside class="source-error-note"><strong>Source answer discrepancy:</strong> ' + renderMathText(item.source_error_note) + '</aside>' : '';
+    const questionText = item.statement_plain ?? item.question_text ?? item.questionText ?? item.text ?? '';
+    const figureHtml = diagram ? '<figure class="q-fig">' + diagram + '</figure>' : '';
+    return '<article class="question"><span class="question-marker">QUESTION_MARKER:' + escapeHtml(item.id ?? item.question_id ?? item.questionId ?? ('item-' + (i + 1))) + '</span><div class="q-row"><div class="q-copy"><h2>Q' + (i + 1) + '.</h2><div class="q-text">' + renderMathText(questionText) + '</div>' + latexHtml + subquestionHtml + optionHtml + '</div>' + figureHtml + '</div>' + noteHtml + '</article>';
   }).join('');
   const key = includeAnswerKey ? '<section class="answer-key"><h1>Answer Key &amp; Verified Solutions</h1>' + items.map((item, i) => {
     const note = item.status === 'source_error_suspected' && item.source_error_note ? '<aside class="source-error-note"><strong>Source answer discrepancy:</strong> ' + renderMathText(item.source_error_note) + '</aside>' : '';
-    return '<article><h2>' + (i + 1) + '. ' + renderMathText(item.answer ?? item.verified_answer ?? 'Not provided') + '</h2><p>' + renderMathText(item.solution_text ?? item.solution ?? '') + '</p>' + note + '</article>';
+    return '<article><h2>Q' + (i + 1) + '. ' + renderMathText(item.answer ?? item.verified_answer ?? 'Not provided') + '</h2><p>' + renderMathText(item.solution_text ?? item.solution ?? '') + '</p>' + note + '</article>';
   }).join('') + '</section>' : '';
-  return '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><link rel="stylesheet" href="' + escapeHtml(katexCss) + '"><style>@page{size:A4;margin:18mm}body{font:12pt Arial,sans-serif;color:#111;line-height:1.5}h1{font-size:22pt}h2{font-size:14pt}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.diagram svg{max-width:100%;height:auto}.answer-key{break-before:page}.answer-key article{break-inside:avoid}.latex-display{overflow-wrap:anywhere;margin:10px 0}.source-error-note{margin:10px 0;padding:8px 10px;border-left:3px solid #b7791f;background:#fff8e8;font-size:10pt;color:#543b13}.katex-display{overflow-x:auto;overflow-y:hidden}' + (draftWatermark ? 'body::before{content:"UNVERIFIED DRAFT";position:fixed;z-index:9999;top:42%;left:8%;width:84%;text-align:center;font-size:52pt;font-weight:700;letter-spacing:4px;color:rgba(180,0,0,.16);transform:rotate(-32deg);pointer-events:none;}' : '') + '</style></head><body>' + (draftWatermark ? '<div class="draft-watermark">UNVERIFIED DRAFT</div>' : '') + '<h1>' + escapeHtml(title) + '</h1><p>' + escapeHtml(subtitle) + '</p>' + body + key + '</body></html>';
+  const kickerHtml = kicker ? '<p class="kicker">' + escapeHtml(kicker) + '</p>' : '';
+  const subtitleHtml = subtitle ? '<p class="subtitle">' + escapeHtml(subtitle) + '</p>' : '';
+  return '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><link rel="stylesheet" href="' + escapeHtml(katexCss) + '"><style>@page { size: A4; margin: 16mm 15mm 18mm 15mm; @bottom-left { content: none; } @bottom-right { content: "Page " counter(page) " of " counter(pages); } } body{font:11pt Arial,sans-serif;color:#1e293b;line-height:1.45}h1{font-size:21pt;margin:0 0 12px;color:#1e3a5f}h2{font-size:12pt;margin:0 0 5px;color:#1e3a5f}.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:8pt;font-weight:700;color:#0f766e;margin:0 0 7px}.subtitle{font-size:10pt;color:#64748b;margin:0 0 18px}.question{break-inside:avoid;padding:11px 0;border-bottom:1px solid #e2e8f0}.q-row{display:flex;align-items:flex-start;gap:14px}.q-copy{flex:1;min-width:0}.q-text{margin:0 0 7px}.q-fig{flex:0 0 32%;max-width:235px;margin:0;align-self:center}.q-fig svg{display:block;width:100%;max-width:235px;height:auto}.options{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;list-style:none;padding:0;margin:8px 0 0}.options li{display:grid;grid-template-columns:2.2em minmax(0,1fr);align-items:start;margin:0;padding-left:0;text-indent:0}.options li strong{font-weight:700}.subparts{list-style-type:lower-alpha;margin:8px 0 0 22px;padding-left:12px}.subparts li{padding-left:4px;margin:3px 0}.question-marker{display:block;height:0;line-height:0;font-size:1px;color:transparent;opacity:0;overflow:hidden}.latex-display{overflow-wrap:anywhere;margin:10px 0}.source-error-note{margin:10px 0;padding:8px 10px;border-left:3px solid #b7791f;background:#fff8e8;font-size:9pt;color:#543b13}.answer-key{break-before:page}.answer-key article{break-inside:avoid}.katex-display{overflow-x:auto;overflow-y:hidden}' + (draftWatermark ? 'body::before{content:"UNVERIFIED DRAFT";position:fixed;z-index:9999;top:42%;left:8%;width:84%;text-align:center;font-size:52pt;font-weight:700;letter-spacing:4px;color:rgba(180,0,0,.16);transform:rotate(-32deg);pointer-events:none;}' : '') + '</style></head><body>' + (draftWatermark ? '<div class="draft-watermark">UNVERIFIED DRAFT</div>' : '') + kickerHtml + '<h1>' + escapeHtml(title) + '</h1>' + subtitleHtml + body + key + '</body></html>';
 }

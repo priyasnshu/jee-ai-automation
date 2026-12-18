@@ -222,7 +222,7 @@ async function processPdfQuestionsExecutionInternal({executionId}){
     const generated=[];const unavailable=[];
     for(const question of questions){try{
       const sourcePage=await dbGet('SELECT image_path FROM pdf_pages WHERE file_id=? AND page_number=?',[question.source_file_id,question.source_page_start??question.source_page]);
-      const result=await generateDiagram({executionId,question,diagramType:question.diagram_type||'other',reason:question.diagram_reason||'Diagram required by source question.',requiredLabels:safeJsonParse(question.required_labels_json,[]),sourceSlideImagePath:sourcePage?.image_path||undefined});
+      const result=await generateDiagram({executionId,question,diagramType:question.diagram_type||'other',reason:question.diagram_reason||'Diagram required by source question.',requiredLabels:safeJsonParse(question.required_labels_json,[]),sourceSlideImagePath:sourcePage?.image_path||null});
       generated.push({questionId:question.id,...result});
     }catch(error){unavailable.push({questionId:question.id,error:error.message});await dbRun("UPDATE questions SET status='needs_review',updated_at=CURRENT_TIMESTAMP WHERE id=?",[question.id]);}}
     return {metadata:{generated,unavailable,approvalThreshold:env.DIAGRAM_APPROVAL_THRESHOLD}};
@@ -245,7 +245,7 @@ async function processPdfQuestionsExecutionInternal({executionId}){
         const suffix=finalWatermarked?'release-final':'release-r'+round;
         const appendix=await compileUnifiedPdf({executionId,includeAnswerKey:false,questionStatuses:['needs_review','source_error_suspected'],draftWatermark:false,title:'Needs Review Appendix',artifactSuffix:'needs-review-r'+round});
         const answerKey=await compileUnifiedPdf({executionId,includeAnswerKey:true,answerKeyOnly:true,questionStatuses:['verified'],draftWatermark,title:'Verified Answer Key',artifactSuffix:'answer-key-'+round});
-        const main=await compileUnifiedPdf({executionId,includeAnswerKey:true,questionStatuses:['verified'],draftWatermark,title:'JEE Verified Question Paper',artifactSuffix:suffix});
+        const main=await compileUnifiedPdf({executionId,includeAnswerKey:false,questionStatuses:['verified'],draftWatermark,artifactSuffix:suffix});
         return {...main,questions:await loadQuestions(),census,needsReviewPdfPath:appendix.pdfPath,answerKeyPath:answerKey.pdfPath};
       },
       auditFn:async({compiled:artifact})=>auditCompiledPdf({executionId,compiledPdfId:artifact.id}),

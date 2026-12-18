@@ -27,3 +27,41 @@ export function dedupeQuestionsV2(questions){
  for(const q of out)if(/\b(corrected|correction|replace(?:d|ment)?|erratum|supersedes)\b/i.test(q.statement_plain??'')){const target=q.corrects_question_id??q.supersedes_question_id;if(target)q.supersedes_question_id=target;}
  return out;
 }
+
+
+const parseParts = (question, field) => {
+ const value = question[field];
+ if (Array.isArray(value)) return value;
+ const jsonField = field === 'subquestions' ? 'subquestions_json' : 'subparts_json';
+ try { const parsed = JSON.parse(question[jsonField] || '[]'); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+};
+const partText = part => norm(part?.question_text ?? part?.text ?? part?.statement_plain ?? part?.label ?? part);
+export function collapseCrossLectureDuplicates(questions) {
+ if (!Array.isArray(questions)) throw new TypeError('questions must be an array');
+ const output = questions.map(question => ({ ...question }));
+ const canonicalByKey = new Map();
+ const result = [];
+ for (const question of output) {
+  const stem = norm(question.statement_plain ?? question.question_text ?? question.questionText);
+  const fileId = question.source_file_id ?? question.file_id ?? question.sourceFileId ?? question.fileId;
+  const key = stem && fileId != null ? stem : null;
+  const canonical = key ? canonicalByKey.get(key) : null;
+  if (!canonical || String(canonical.source_file_id ?? canonical.file_id ?? canonical.sourceFileId ?? canonical.fileId) === String(fileId)) {
+   result.push(question);
+   if (key && !canonical) canonicalByKey.set(key, question);
+   continue;
+  }
+  for (const field of ['subquestions', 'subparts']) {
+   const merged = parseParts(canonical, field);
+   const seen = new Set(merged.map(partText).filter(Boolean));
+   for (const part of parseParts(question, field)) {
+    const signature = partText(part);
+    if (signature && !seen.has(signature)) { merged.push(part); seen.add(signature); }
+   }
+   canonical[field] = merged;
+   const jsonField = field === 'subquestions' ? 'subquestions_json' : 'subparts_json';
+   if (canonical[jsonField] != null || question[jsonField] != null) canonical[jsonField] = JSON.stringify(merged);
+  }
+ }
+ return result;
+}
