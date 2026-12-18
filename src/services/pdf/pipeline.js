@@ -57,7 +57,7 @@ async function persistCandidates(executionId, file, passNumber, batchKey, items)
 function extractionBatches(pages) {
   const textPages=pages.filter(page=>String(page.text??'').trim());
   const imagePages=pages.filter(page=>!String(page.text??'').trim()&&page.imagePath);
-  const grouped=imagePages.reduce((groups,page)=>{const last=groups.at(-1);if(last&&last.length<8&&page.pageNumber===last.at(-1).pageNumber+1)last.push(page);else groups.push([page]);return groups;},[]);
+  const grouped=imagePages.reduce((groups,page)=>{const last=groups.at(-1);if(last&&last.length<2&&page.pageNumber===last.at(-1).pageNumber+1)last.push(page);else groups.push([page]);return groups;},[]);
   const textBatches=pageBatches(textPages).flatMap(batch=>{const chunks=[];for(let i=0;i<batch.length;i+=8)chunks.push(batch.slice(i,i+8));return chunks;});
   return [...textBatches,...grouped];
 }
