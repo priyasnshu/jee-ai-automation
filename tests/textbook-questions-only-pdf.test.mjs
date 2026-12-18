@@ -6,7 +6,7 @@ import { collapseCrossLectureDuplicates, dedupeQuestionsV2 } from '../src/servic
 import { RouterRequestSchema } from '../src/validators/router.js';
 
 test('printable HTML defaults to question-only A4 textbook layout', () => {
- const html=buildPrintableHtml({title:'Mechanics — Question Bank',items:[{id:'q1',question_text:'A block moves.',options:['(A) 1','B. 2','3','4'],solution_text:'LEAKED SOLUTION',status:'source_error_suspected',source_error_note:'LEAKED NOTE'}]});
+ const html=buildPrintableHtml({title:'Mechanics — Question Bank',items:[{id:'q1',diagram_id:'d1',question_text:'A block moves.',options:['(A) 1','B. 2','3','4'],solution_text:'LEAKED SOLUTION',status:'source_error_suspected',source_error_note:'LEAKED NOTE'}],svgByDiagramId:{d1:'<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30"/></svg>'}});
  assert.match(html,/@page \{ size: A4; margin: 16mm 15mm 18mm 15mm;/);
  assert.match(html,/@bottom-left \{ content: none;/);
  assert.match(html,/counter\(page\).*counter\(pages\)/);
