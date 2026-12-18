@@ -9,8 +9,21 @@ export function setGeminiTransportForTests(handler) {
   if (env.NODE_ENV !== 'test') throw new Error('Test transport is only available in NODE_ENV=test.');
   testTransport = handler;
 }
+const DEPRIORITIZE_TTL_MS = 15 * 60_000;
+const deprioritizedModels = new Map();
+
 function modelChain(preferred) {
-  return [...new Set([preferred, ...env.GEMINI_MODEL_CHAIN, env.GEMINI_MODEL].filter(Boolean))];
+  const chain = [...new Set([
+    preferred,
+    ...env.GEMINI_MODEL_CHAIN,
+    env.GEMINI_MODEL,
+    ...(env.NODE_ENV === 'test' ? [] : ['gemini-2.5-flash'])
+  ].filter(Boolean))];
+  const now = Date.now();
+  for (const [model, until] of deprioritizedModels) {
+    if (until <= now) deprioritizedModels.delete(model);
+  }
+  return chain.sort((a, b) => Number(deprioritizedModels.has(a)) - Number(deprioritizedModels.has(b)));
 }
 function responseText(response, label) {
   if (response?.promptFeedback?.blockReason || response?.candidates?.[0]?.finishReason === 'SAFETY') {
@@ -98,23 +111,28 @@ export async function geminiVisionStructuredJson({ prompt, imagePaths, responseS
     parts.push({ inlineData: { mimeType: type, data: bytes.toString('base64') } });
   }
   const models = modelChain(model);
+  const onModelFallback = ({ failedModels }) => {
+    const until = Date.now() + DEPRIORITIZE_TTL_MS;
+    for (const failedModel of failedModels) deprioritizedModels.set(failedModel, until);
+  };
+  const poolOptions = { maxSameKeyRetries: 1, maxModelTransientFailures: 2, onModelFallback };
   const request = async ({key,model:selected}) => {
     if (testTransport) return testTransport({key,model:selected,prompt,contents:[{role:'user',parts}],responseSchema});
-    const ai = new GoogleGenAI({apiKey:key,httpOptions:{timeout:120_000}});
+    const ai = new GoogleGenAI({apiKey:key,httpOptions:{timeout:45_000}});
     return ai.models.generateContent({model:selected,contents:[{role:'user',parts}],config:{responseMimeType:'application/json',responseSchema}});
   };
   let response;
   try {
-    response = await runWithKeyPool({models,request,timeoutMs:120_000});
+    response = await runWithKeyPool({models,request,timeoutMs:45_000,...poolOptions});
     return parseJson(response,'Gemini vision');
   } catch (error) {
     if (!['AI_SAFETY_BLOCK','AI_JSON_PARSE_ERROR','AI_RESPONSE_EMPTY'].includes(error?.code)) throw error;
     const retryParts = [{text:`${prompt}\n\nReturn exactly one valid JSON object matching the schema. Do not use markdown fences.`},...parts.slice(1)];
     response = await runWithKeyPool({models,request:async({key,model:selected})=>{
       if (testTransport) return testTransport({key,model:selected,prompt:retryParts[0].text,contents:[{role:'user',parts:retryParts}],responseSchema});
-      const ai=new GoogleGenAI({apiKey:key,httpOptions:{timeout:120_000}});
+      const ai=new GoogleGenAI({apiKey:key,httpOptions:{timeout:45_000}});
       return ai.models.generateContent({model:selected,contents:[{role:'user',parts:retryParts}],config:{responseMimeType:'application/json',responseSchema}});
-    },timeoutMs:120_000});
+    },timeoutMs:45_000,...poolOptions});
     return parseJson(response,'Gemini vision',true);
   }
 }

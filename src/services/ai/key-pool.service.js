@@ -213,17 +213,29 @@ export async function getAiQuotaSnapshot(model = env.GEMINI_MODEL) {
     nextQuotaReset: nextQuotaReset().toISOString(),
     nextKeyAvailableAt: healthyKeys ? new Date().toISOString() : coolingUntil.length ? new Date(Math.min(...coolingUntil)).toISOString() : nextQuotaReset().toISOString() };
 }
-export async function runWithKeyPool({ models, request, maxSameKeyRetries = 3, timeoutMs = 60_000, random = Math.random, wait = sleep }) {
+export function shouldPromoteToFallbackModel({ hasNextModel, modelTransientFailures, maxModelTransientFailures = Infinity }) {
+  return Boolean(hasNextModel) && modelTransientFailures >= maxModelTransientFailures;
+}
+
+export async function runWithKeyPool({
+  models, request, maxSameKeyRetries = 3, timeoutMs = 60_000,
+  maxModelTransientFailures = Infinity, onModelFallback = null,
+  random = Math.random, wait = sleep
+}) {
   const modelChain = [...new Set((models ?? []).filter(Boolean))];
   if (!modelChain.length) throw new Error('No Gemini model configured. Set GEMINI_MODEL or GEMINI_MODEL_CHAIN.');
   let lastError;
   let shortRpmWaits = 0;
+  const failedModels = [];
 
   // A minute-window RPM reset is recoverable within the current batch. Daily
   // quota exhaustion and long cooldowns remain job-level pause conditions.
   while (true) {
     for (const model of modelChain) {
+      let modelTransientFailures = 0;
+      const hasNextModel = model !== modelChain.at(-1);
       const attempted = new Set();
+      let promoteToNextModel = false;
       while (true) {
         if (globalOpenUntil > Date.now()) throw new AllKeysExhaustedError(globalOpenUntil,{ circuit:'global', model });
         const candidates = (await availableKeys(model)).filter(row => !attempted.has(row.id));
@@ -237,7 +249,11 @@ export async function runWithKeyPool({ models, request, maxSameKeyRetries = 3, t
           try {
             const timeout = new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(new Error(`Gemini request timed out after ${timeoutMs}ms.`),{code:'ETIMEDOUT'})),timeoutMs);});
             const result = await Promise.race([request({key,model,attempt}),timeout]);
-            clearTimeout(timer); await markSuccess(keyRow.id); return result;
+            clearTimeout(timer);
+            await markSuccess(keyRow.id);
+            const earlierFailedModels = failedModels.filter(failedModel => modelChain.indexOf(failedModel) < modelChain.indexOf(model));
+            if (earlierFailedModels.length) onModelFallback?.({ failedModels: earlierFailedModels, succeededModel: model });
+            return result;
           } catch (error) {
             clearTimeout(timer); lastError = error;
             const classification = classifyGeminiError(error);
@@ -245,7 +261,12 @@ export async function runWithKeyPool({ models, request, maxSameKeyRetries = 3, t
             if (classification === 'quota_minute') { await markFailure(keyRow.id,classification,parseRetryDelay(error,60_000)); break; }
             if (classification === 'quota_day') { await markFailure(keyRow.id,classification,nextQuotaReset().getTime()-Date.now()); break; }
             if (classification === 'transient') {
+              modelTransientFailures += 1;
               await markFailure(keyRow.id,classification);
+              if (shouldPromoteToFallbackModel({ hasNextModel, modelTransientFailures, maxModelTransientFailures })) {
+                promoteToNextModel = true;
+                break;
+              }
               if (attempt + 1 < maxSameKeyRetries) await wait(fullJitterDelay(attempt,1000,60_000,random));
               continue;
             }
@@ -253,7 +274,9 @@ export async function runWithKeyPool({ models, request, maxSameKeyRetries = 3, t
             throw error;
           }
         }
+        if (promoteToNextModel) break;
       }
+      if (modelTransientFailures > 0 && hasNextModel && !failedModels.includes(model)) failedModels.push(model);
     }
 
     const resumeAt = await computeResumeAt(modelChain.at(-1));
