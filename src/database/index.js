@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { env } from '../config/env.js';
 
 const databaseUrl = String(env.DATABASE_URL || '');
@@ -8,6 +9,8 @@ const postgres = /^postgres(?:ql)?:\/\//i.test(databaseUrl);
 const dbPath = postgres ? null : path.resolve(process.cwd(), databaseUrl);
 let sqlite;
 let poolPromise;
+const txStorage = new AsyncLocalStorage();
+let savepointCounter = 0;
 
 export function getDbEngine() {
   return postgres ? 'postgres' : 'sqlite';
@@ -85,7 +88,7 @@ async function executeQuery(sql, params = [], mode = 'run', client = null) {
     if (mode === 'all') return statement.all(...params);
     return statement.run(...params);
   }
-  const executor = client || await getPool();
+  const executor = client || txStorage.getStore() || await getPool();
   const result = await executor.query(convertPlaceholders(sql), params);
   if (mode === 'get') return result.rows[0];
   if (mode === 'all') return result.rows;
@@ -98,12 +101,34 @@ export const dbRun = (sql, params = []) => executeQuery(sql, params, 'run');
 
 export async function dbExec(sql) {
   if (!postgres) return getSqlite().exec(sql);
-  return (await getPool()).query(sql);
+  const client = txStorage.getStore();
+  return (client || await getPool()).query(sql);
 }
 
 export async function dbTransaction(asyncFn) {
   if (typeof asyncFn !== 'function') throw new TypeError('dbTransaction requires a callback');
   if (postgres) {
+    const activeClient = txStorage.getStore();
+    if (activeClient) {
+      const savepoint = `sp_${++savepointCounter}`;
+      const tx = {
+        get: (sql, params = []) => executeQuery(sql, params, 'get', activeClient),
+        all: (sql, params = []) => executeQuery(sql, params, 'all', activeClient),
+        run: (sql, params = []) => executeQuery(sql, params, 'run', activeClient),
+        exec: sql => activeClient.query(sql)
+      };
+      await activeClient.query(`SAVEPOINT ${savepoint}`);
+      try {
+        const value = await asyncFn(tx);
+        await activeClient.query(`RELEASE SAVEPOINT ${savepoint}`);
+        return value;
+      } catch (error) {
+        try { await activeClient.query(`ROLLBACK TO SAVEPOINT ${savepoint}`); } catch {}
+        try { await activeClient.query(`RELEASE SAVEPOINT ${savepoint}`); } catch {}
+        throw error;
+      }
+    }
+
     const client = await (await getPool()).connect();
     const tx = {
       get: (sql, params = []) => executeQuery(sql, params, 'get', client),
@@ -113,7 +138,7 @@ export async function dbTransaction(asyncFn) {
     };
     try {
       await client.query('BEGIN');
-      const value = await asyncFn(tx);
+      const value = await txStorage.run(client, () => asyncFn(tx));
       await client.query('COMMIT');
       return value;
     } catch (error) {
@@ -121,6 +146,7 @@ export async function dbTransaction(asyncFn) {
       throw error;
     } finally { client.release(); }
   }
+
   const database = getSqlite();
   const tx = {
     get: (sql, params = []) => database.prepare(sql).get(...params),
@@ -128,6 +154,20 @@ export async function dbTransaction(asyncFn) {
     run: (sql, params = []) => database.prepare(sql).run(...params),
     exec: sql => database.exec(sql)
   };
+  if (database.inTransaction) {
+    const savepoint = `sp_${++savepointCounter}`;
+    database.exec(`SAVEPOINT ${savepoint}`);
+    try {
+      const value = await asyncFn(tx);
+      database.exec(`RELEASE SAVEPOINT ${savepoint}`);
+      return value;
+    } catch (error) {
+      try { database.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`); } catch {}
+      try { database.exec(`RELEASE SAVEPOINT ${savepoint}`); } catch {}
+      throw error;
+    }
+  }
+
   database.exec('BEGIN');
   try {
     const value = await asyncFn(tx);
