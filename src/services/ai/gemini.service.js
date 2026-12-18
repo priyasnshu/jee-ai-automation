@@ -17,7 +17,7 @@ function modelChain(preferred) {
     preferred,
     ...env.GEMINI_MODEL_CHAIN,
     env.GEMINI_MODEL,
-    ...(env.NODE_ENV === 'test' ? [] : ['gemini-2.5-flash'])
+    ...(env.NODE_ENV === 'test' ? [] : ['gemini-3.5-flash-lite'])
   ].filter(Boolean))];
   const now = Date.now();
   for (const [model, until] of deprioritizedModels) {
