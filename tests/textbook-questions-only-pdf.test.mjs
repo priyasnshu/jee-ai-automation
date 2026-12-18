@@ -29,7 +29,7 @@ test('bare LaTeX options render with KaTeX, prose latex is suppressed, and crop 
   svgByDiagramId:{'crop-1':'<img src="data:image/png;base64,aGVsbG8=" alt="Question diagram" />'}
  });
  assert.match(html,/class="katex"/);
- const visibleHtml=html.replace(/<annotation[^>]*>[\\s\\S]*?<\\/annotation>/g,'');
+ const visibleHtml=html.replace(/<annotation[^>]*>[\s\S]*?<\/annotation>/g,'');
  assert.doesNotMatch(visibleHtml,/\\frac|\\sqrt/);
  assert.equal((html.match(/class="latex-display"/g)||[]).length,0);
  assert.ok(html.includes('<figure class="q-fig"><img src="data:image/png;base64,aGVsbG8=" alt="Question diagram" /></figure>'));

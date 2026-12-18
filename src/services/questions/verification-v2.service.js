@@ -12,6 +12,10 @@ function transcribe(a,b){
  const similarity=na===nb?1:(na&&nb?chars.filter(c=>nb.includes(c)).length/Math.max(chars.length,new Set(nb).size):0);
  return {score:mismatch?0:clamp(similarity),hardFailures:mismatch?['numeric_mismatch']:[],numericMismatches:mismatch?[{primary:x,blind:y}]:[]};
 }
+function safeCompareExpressions(left,right){
+ try{return compareExpressions(left,right);}
+ catch{return {equivalent:null,method:'unavailable',reason:'unsupported_expression'};}
+}
 export function verificationWeights({requiresFigure=false,weights={}}={}){
  const w={...DEFAULT,...weights};
  if(!requiresFigure){const a={s1:w.s1,s2:w.s2,s4:w.s4,s5:w.s5},sum=Object.values(a).reduce((s,v)=>s+Math.max(0,Number(v)||0),0);return Object.fromEntries(Object.entries(a).map(([k,v])=>[k,sum?Math.max(0,Number(v)||0)/sum:0]));}
@@ -19,8 +23,8 @@ export function verificationWeights({requiresFigure=false,weights={}}={}){
 }
 export function verifyQuestion(input={},options={}){
  const hardFailures=[],s1=transcribe(input.primaryTranscription,input.blindTranscription);hardFailures.push(...s1.hardFailures);
- const deterministic=input.independentSolve&&input.recomputedAnswer?compareExpressions(input.independentSolve,input.recomputedAnswer):{equivalent:false,method:'unavailable'};
- const teacherComparison=input.independentSolve&&input.teacherAnswer?compareExpressions(input.independentSolve,input.teacherAnswer):{equivalent:null,method:'unavailable'};
+ const deterministic=input.independentSolve&&input.recomputedAnswer?safeCompareExpressions(input.independentSolve,input.recomputedAnswer):{equivalent:false,method:'unavailable'};
+ const teacherComparison=input.independentSolve&&input.teacherAnswer?safeCompareExpressions(input.independentSolve,input.teacherAnswer):{equivalent:null,method:'unavailable'};
  const sourceError=Boolean(deterministic.equivalent&&input.teacherAnswer&&teacherComparison.equivalent===false);
  const unit=checkUnitSanity({expectedUnit:input.expectedUnit,actualUnit:input.actualUnit,quantityType:input.quantityType});
  if(unit.compatible===false)hardFailures.push('unit_mismatch');
