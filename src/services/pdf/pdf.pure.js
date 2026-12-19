@@ -85,11 +85,15 @@ export function buildPureNodePdf({ title = 'Question Paper', subtitle = '', item
   return pdfDocument(pages, draftWatermark);
 }
 function renderLatexExpression(expression, displayMode = false) {
-  return getKatex().renderToString(String(expression ?? ''), { throwOnError: true, displayMode });
+  try {
+    return getKatex().renderToString(String(expression ?? ''), { throwOnError: true, displayMode });
+  } catch {
+    return escapeHtml(latexToUnicode(expression));
+  }
 }
 function isProseSentence(value) {
-  const withoutCommands = String(value ?? '').replace(/\\[a-zA-Z]+/g, ' ');
-  return /[A-Za-z]{3,}(?:\s+[A-Za-z]{3,}){3,}/.test(withoutCommands);
+  const cleaned = String(value ?? '').replace(/\\[a-zA-Z]+/g, ' ');
+  return (cleaned.match(/[A-Za-z]{2,}/g) || []).length >= 4;
 }
 function renderOptionMath(value) {
   const source = String(value ?? '');
@@ -115,10 +119,10 @@ export function renderMathText(value) {
 }
 function renderLatexField(value) {
   const source = String(value ?? '');
-  const wrapped = /^\s*(?:\$\$[\s\S]*\$\$|\$[^$\n]+\$|\\\[[\s\S]*\\\]|\\\([\s\S]*\\\))\s*$/.test(source);
-  return wrapped ? renderMathText(source) : renderLatexExpression(source, true);
+  if (source.includes('$') || source.includes('\\(')) return renderMathText(source);
+  return renderLatexExpression(source, true);
 }
-export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', kicker = '', items = [], svgByDiagramId = {}, includeAnswerKey = false, draftWatermark = false, answerKeyOnly = false } = {}) {
+function buildPrintableHtml({ title = 'Question Paper', subtitle = '', kicker = '', items = [], svgByDiagramId = {}, includeAnswerKey = false, draftWatermark = false, answerKeyOnly = false } = {}) {
   if (!Array.isArray(items)) throw new TypeError('items must be an array.');
   const katexCss = 'file://' + path.resolve(process.cwd(), 'node_modules/katex/dist/katex.min.css');
   const body = (answerKeyOnly ? [] : items).map((item, i) => {
