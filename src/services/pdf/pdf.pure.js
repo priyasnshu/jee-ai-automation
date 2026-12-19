@@ -122,7 +122,7 @@ function renderLatexField(value) {
   if (source.includes('$') || source.includes('\\(')) return renderMathText(source);
   return renderLatexExpression(source, true);
 }
-function buildPrintableHtml({ title = 'Question Paper', subtitle = '', kicker = '', items = [], svgByDiagramId = {}, includeAnswerKey = false, draftWatermark = false, answerKeyOnly = false } = {}) {
+export function buildPrintableHtml({ title = 'Question Paper', subtitle = '', kicker = '', items = [], svgByDiagramId = {}, includeAnswerKey = false, draftWatermark = false, answerKeyOnly = false } = {}) {
   if (!Array.isArray(items)) throw new TypeError('items must be an array.');
   const katexCss = 'file://' + path.resolve(process.cwd(), 'node_modules/katex/dist/katex.min.css');
   const body = (answerKeyOnly ? [] : items).map((item, i) => {
